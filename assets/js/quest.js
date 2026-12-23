@@ -289,7 +289,7 @@
     tx = mx((rnd() * 2 - 1) * WORLD); tz = (rnd() * 2 - 1) * WORLD;
     if (blocked(tx, tz, 1.5)) continue;
     var rk = new THREE.Mesh(rockGeo, rockMat); var rs = 0.5 + rnd(); rk.scale.set(rs, rs * 0.6, rs); rk.position.set(tx, 0.1, tz); rk.rotation.set(rnd(), rnd(), rnd()); rk.castShadow = true; scene.add(rk);
-    colliders.push({ x: tx, z: tz, r: 0.6 * rs });
+    colliders.push({ x: tx, z: tz, r: 0.6 * rs, h: 0.8 });
   }
   // lamp posts along the roads
   var postGeo = new THREE.CylinderGeometry(0.06, 0.09, 3.2, 8), lampGeo = new THREE.SphereGeometry(0.28, 12, 10);
@@ -317,7 +317,7 @@
     var seat = new THREE.Mesh(benchSeat, woodMat); seat.position.y = 0.5; seat.castShadow = true; g.add(seat);
     var back = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.08), woodMat); back.position.set(0, 0.78, -0.22); g.add(back);
     [-0.8, 0.8].forEach(function (lx) { var l = new THREE.Mesh(benchLeg, postMat); l.position.set(lx, 0.25, 0); g.add(l); });
-    g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); colliders.push({ x: x, z: z, r: 0.9, prop: { group: g, kind: 'bench' } });
+    g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); colliders.push({ x: x, z: z, r: 0.9, h: 1.1, prop: { group: g, kind: 'bench' } });
   }
   bench(mx(-6), -7, 0); bench(mx(6), -7, 0); bench(mx(-6), 7, Math.PI); bench(mx(6), 7, Math.PI);
   // fountain at the crossroads
@@ -389,7 +389,7 @@
     }
     var sign = labelSprite(p.short, '#f1d7b0', '#1a1d26'); sign.position.set(0, p.h + p.h * 0.45 + 1.4, 0); grp.add(sign);
     grp.position.set(p.x, 0, p.z); grp.rotation.y = p.yaw; scene.add(grp);
-    p.group = grp; p.sign = sign; p.doorMesh = door; p.collider = { x: p.x, z: p.z, hw: p.w / 2 + 0.4, hd: p.d / 2 + 0.4, yaw: p.yaw }; p.bushes = [];
+    p.group = grp; p.sign = sign; p.doorMesh = door; p.collider = { x: p.x, z: p.z, hw: p.w / 2 + 0.4, hd: p.d / 2 + 0.4, yaw: p.yaw, h: p.h }; p.bushes = [];
     colliders.push(p.collider);
     p.door = placeAt(p, 0, p.d / 2 + 1.6);
     [-1, 1].forEach(function (sd) { var bsh = new THREE.Mesh(bushGeo, bushMat), at = placeAt(p, sd * 1.9, p.d / 2 + 0.6); bsh.position.set(at.x, 0.45, at.z); bsh.scale.set(1, 0.8, 1); bsh.castShadow = true; scene.add(bsh); p.bushes.push(bsh); PROPS.push({ x: at.x, z: at.z, r: 0.7, kind: 'bush', mesh: bsh }); });
@@ -458,7 +458,7 @@
     armMats.push([hand.material, 'hand']);
     var sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.35), lit(0x6f7787)); sleeve.position.set(0, -0.12, 0.32); wPaper.add(sleeve);
     armMats.push([sleeve.material, 'sleeve']);
-    var paper = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.02), lit(0xf4f6fb)); paper.position.set(0.02, 0.2, -0.1); paper.rotation.x = -0.25; wPaper.add(paper);
+    var paper = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.02), lit(0xf4f6fb)); paper.position.set(0.02, 0.2, -0.1); paper.rotation.x = -0.25; wPaper.add(paper); wPaper.userData.paper = paper;
     for (var k = 0; k < 6; k++) { var ln = new THREE.Mesh(new THREE.BoxGeometry(0.22 - (k % 2) * 0.06, 0.02, 0.005), lit(k ? 0x9aa3b8 : 0xb91c1c)); ln.position.set(0.0, 0.15 - k * 0.055, 0.013); paper.add(ln); }
     weapon.scale.set(0.42, 0.42, 0.42);
     weapon.position.set(0.3, -0.16, -0.62);
@@ -561,12 +561,26 @@
     }
   } catch (e) { hats = null; hatLift = 0; }
   var hatAt = new THREE.Vector3();
+  // CHRISTMAS (festive.js, optional): 24 Dec to 1 Jan in the visitor's own calendar (?festive=1 / 0 forces it) the town is
+  // under snow and everybody dresses for it. F throws a snowball instead of rebutting, whatever skin he has earned: at a
+  // reviewer in front of him, or just ahead. A hit is the same rebut() underneath, then b.ko holds the man for the length of
+  // the pratfall. The plain man gets a jumper (and a hat, if he is bareheaded); santa.js is the boss of both loops. Outside
+  // those days, no module, or a throw: fest stays null and nothing is touched.
+  var fest = null, FEST_LINES = ['SNOWBALLED!', 'YIPPEE-KI-YAY, REVIEWER', 'YOUR COMMENTS HAVE BEEN PUT ON ICE', 'I AM TOO OLD FOR THIS REVISION', 'NOW I HAVE A RESPONSE LETTER. HO HO HO', 'COMMENTS, ACTUALLY',
+    'KEEP THE TRACKED CHANGES, YOU FILTHY REVIEWER', 'NEVER FEED A REVIEWER AFTER MIDNIGHT', 'A COLD RECEPTION FOR THE REVIEWER', 'REVISE HARD', 'REVISE HARDER', 'REVISE HARD WITH A VENGEANCE', 'THE NIGHTMARE BEFORE SUBMISSION', 'LETHAL REBUTTAL', 'IT IS A WONDERFUL LIMITATION', 'RESPONSE TO REVIEWERS THROWN'];
+  try { fest = window.QuestFestive ? window.QuestFestive({ THREE: THREE, scene: scene, audio: audio, view: view, showToast: showToast, musicWanted: function () { return musicWanted; }, blip: function () { blip(880, 0.08); }, height: function () { return renderer.domElement.height; } }) : null; if (!fest || !fest.on) fest = null; } catch (e) { fest = null; }
+  if (fest) try {
+    var fxSkin = 'palmer'; if (hats) try { fxSkin = hats.skin() || 'palmer'; } catch (e) { fxSkin = 'palmer'; }
+    if (fxSkin === 'palmer' && fest.dress(player, { hat: !MQ && CLEARS === 0 })) { var fxPal = fest.palette(); armMats.forEach(function (a) { var c = fxPal[a[1]]; if (typeof c === 'number') { a[0].color.setHex(c); if (a[0].emissive) a[0].emissive.setHex(c); } }); }
+    fest.arm(wPaper.userData.paper);
+    fest.decorate({ scene: scene, player: player, camera: camera, places: PLACES, placeAt: placeAt, colliders: colliders, collide: collide, mx: mx, npcs: NPCS, lake: lakeMat, fading: fading, hemi: hemi, sun: sun, day: DAY });
+  } catch (e) { console.error(e); }
   // HALLOWEEN (halloween.js, optional): 30 Oct to 1 Nov in the visitor's own calendar (?halloween=1 / 0 forces it) the
   // reviewers come in costume, the town dresses up, and the plain man is a Ghostbuster who traps reviewers instead of
   // rebutting them (the same rebut underneath: rebut(), then hween holds him in b.ko for the show). An earned skin wins
   // and keeps the ordinary rebut. Outside those days, no module, or a throw: hween stays null and nothing is touched.
   var hween = null, hwTrap = false;
-  try { hween = window.QuestHalloween ? window.QuestHalloween({ THREE: THREE, scene: scene, sfx: sfx }) : null; if (!hween || !hween.on) hween = null; } catch (e) { hween = null; }
+  if (!fest) try { hween = window.QuestHalloween ? window.QuestHalloween({ THREE: THREE, scene: scene, sfx: sfx }) : null; if (!hween || !hween.on) hween = null; } catch (e) { hween = null; }
   if (hween) try {
     var hwSkin = 'palmer'; if (hats) try { hwSkin = hats.skin() || 'palmer'; } catch (e) { hwSkin = 'palmer'; }
     if (hwSkin === 'palmer') hwTrap = !!hween.dress(player);
@@ -606,10 +620,11 @@
   }
   var pstate = { yaw: 0, speed: 0, walkT: 0, y: 0, vy: 0, air: false, land: 0 };
 
-  NPCS.forEach(function (n) {
+  NPCS.forEach(function (n, i) {
     var m = rig({ suit: n.color, hair: 0x2b303c, glasses: false, tie: n.tie || 0xffffff, spiky: false, satchel: false });
     m.position.set(n.x, 0, n.z); m.rotation.y = rnd() * 6.28; m.scale.set(0.85, 0.85, 0.85); scene.add(m);
-    n.mesh = m; colliders.push({ x: n.x, z: n.z, r: 0.8 });
+    if (fest) try { fest.npc(m, i); } catch (e) {}
+    n.mesh = m; colliders.push({ x: n.x, z: n.z, r: 0.8, h: 2.8 });
   });
 
   BADDIES.forEach(function (b, i) {
@@ -617,6 +632,7 @@
     m.position.set(b.x, 0, b.z); m.scale.set(0.95, 0.95, 0.95); scene.add(m);
     var badge = labelSprite('REVIEWER ' + (i + 1), '#b91c1c', '#fff'); badge.scale.set(2.2, 0.42, 1); badge.position.y = 3.3; m.add(badge);
     if (hween) try { hween.reviewer(m, i); } catch (e) {}
+    if (fest) try { fest.reviewer(m, i); } catch (e) {}
     b.mesh = m; b.yaw = rnd() * 6.28; b.wander = 0; b.flee = 0; b.cool = 0; b.walkT = 0; b.home = { x: b.x, z: b.z };
     // navigation state (see "reviewer navigation"): smoothed heading, plan/waypoint, approach slot, stuck detector, escape, homing
     b.head = b.yaw; b.mode = 0; b.plan = i * 0.03; b.wx = b.x; b.wz = b.z; b.chase = false; b.slot = 0; b.slotOn = false; b.fleeA = 0;
@@ -687,7 +703,7 @@
 
   var running = false, dialogOpen = false, typing = null, toastT = 0, clock = new THREE.Clock();
   var keys = {};
-  var camYaw = 0, camPitch = 0.52, camDist = 14, dragging = false, lastPX = 0, lastPY = 0, dragMoved = 0;
+  var camYaw = 0, camPitch = fest && fest.nye ? 0.26 : 0.52, camDist = 14, dragging = false, lastPX = 0, lastPY = 0, dragMoved = 0;
   var HEARTS = MQ ? 3 : 5;                             // three in MASTER QUEST; ?maxhits= overrides, the fountain's prize adds on top
   var CHEAT_HEARTS = 50;                               // the level select's fifty lives
   var fp = false, fpBlend = 0, fpPitch = 0, fpCue = 0, fireCool = 0, shots = [], hits = 0, MAX_HITS = parseInt((location.search.match(/[?&]maxhits=(\d+)/) || [0, HEARTS])[1], 10) || HEARTS, over = false, overT = 0;
@@ -803,7 +819,7 @@
   function mgsAbort() { try { if (mgsi) mgsi.skip(); } catch (e) {} if (mgsOn) { mgsOn = false; mgsi = null; begin(); } }
   function mgsOrbit() {                                // where update() puts the third-person camera once he is running
     var y = MQ ? MQ_YAW : camYaw, px = player.position.x, pz = player.position.z;
-    return { x: px + Math.sin(y) * Math.cos(camPitch) * camDist, y: 1.5 + Math.sin(camPitch) * camDist, z: pz + Math.cos(y) * Math.cos(camPitch) * camDist, lx: px, ly: 1.6 + hatLift, lz: pz };
+    return { x: px + Math.sin(y) * Math.cos(camPitch) * camDist, y: 1.5 + Math.sin(camPitch) * camDist, z: pz + Math.cos(y) * Math.cos(camPitch) * camDist, lx: px, ly: 1.6 + hatLift + skyLift(), lz: pz };
   }
   function begin() {
     if (running || mgsOn) return;
@@ -941,6 +957,14 @@
     if (diveT >= 0) return;
     if (fp) { fire(); return; }                        // first person is the endgame: nobody left to talk to, so F fires (E is the car's door)
     var t = nearbyTarget();                            // the same order as the prompt: a target first, then the car, then the fountain
+    if (fest && !(t && t.kind !== 'baddie')) {         // Christmas: nobody to talk to, so F throws (the car and the fountain first, unless a reviewer is on top of him)
+      var sb = SNAKE && snBoxed ? null : fest.pick(BADDIES, player, pstate.yaw, 15, snowClear);
+      if (!(sb && nearMan(sb, 5))) { if (carNear()) { carEnter(); return; } if (fountainNear()) { startDive(); return; } }
+      if (SNAKE && snBoxed) return;
+      if (sb) pstate.yaw = Math.atan2(sb.mesh.position.x - player.position.x, sb.mesh.position.z - player.position.z);
+      fest.throwBall(player, sb, pstate.yaw);
+      return;
+    }
     if (t && t.kind === 'baddie') {
       rebut(t.obj);
       if (hwTrap) try {                                // Halloween: the same rebut, then the trap holds him still for the show
@@ -973,6 +997,13 @@
   if (hwTrap) try {                                    // and the hint line under the game box says so too (text nodes only, the <kbd> keys stay)
     var kbdHint = document.querySelector('.q-kbd'), hn = kbdHint ? kbdHint.childNodes : [];
     for (var hk = 0; hk < hn.length; hk++) if (hn[hk].nodeType === 3 && hn[hk].nodeValue.indexOf('talk or rebut') >= 0) hn[hk].nodeValue = hn[hk].nodeValue.replace('talk or rebut', 'talk or trap');
+  } catch (e) {}
+  if (fest) try {                                      // the keys pill and the hint under the game say what F does this week
+    if (keysPill) keysPill.textContent = keysPill.textContent.replace('REBUT', 'SNOWBALL');
+    var fxCopy = document.querySelectorAll('main p, p');
+    for (var fc = 0; fc < fxCopy.length; fc++) if (!fxCopy[fc].children.length && fxCopy[fc].textContent.indexOf('Press F to rebut') >= 0) fxCopy[fc].textContent = fxCopy[fc].textContent.replace('Press F to rebut', 'Press F to throw a snowball');
+    var fxHint = document.querySelector('.q-kbd'), fxn = fxHint ? fxHint.childNodes : [];
+    for (var fk = 0; fk < fxn.length; fk++) if (fxn[fk].nodeType === 3) fxn[fk].nodeValue = fxn[fk].nodeValue.replace('talk or rebut', 'talk or throw a snowball');
   } catch (e) {}
   function enterFP() {
     fp = true; fpPitch = 0; swoopYaw = camYaw; camYaw = pstate.yaw + Math.PI;   // look where he was facing; the swoop leaves from the orbit he had
@@ -1070,7 +1101,7 @@
       var gone = !!(boss && boss.active && (boss.ended || boss.cinematic)), quiet = gone;
       // the boss module applies its own damage and feedback, sounds included: a ball it takes bursts in its sound, not ours
       if (!gone && boss && boss.active) { try { if (boss.hitTest(m.position, sh.prev, sh.bfg ? 'bfg' : 'paper')) gone = quiet = true; } catch (err) { console.error(err); } }
-      gone = gone || sh.life <= 0 || m.position.y < 0.05 || collide(m.position.x, m.position.z, 0.05);
+      gone = gone || sh.life <= 0 || m.position.y < 0.05 || (boss && boss.active && boss.flies ? solid(m.position.x, m.position.y, m.position.z) : collide(m.position.x, m.position.z, 0.05));
       if (!gone && sh.bfg) {                     // the plasma ball trails sparks and lights what it passes
         sh.trail += dt;
         while (sh.trail > 0.035) { sh.trail -= 0.035; bfgSpark(m.position.x + (Math.random() - 0.5) * 0.5, m.position.y + (Math.random() - 0.5) * 0.5, m.position.z + (Math.random() - 0.5) * 0.5, 2.5, 0.45); }
@@ -1114,9 +1145,17 @@
       if (bfgLamp) bfgLamp.intensity = 0.35 + 5 * ch;
     }
   }
+  function nearMan(b, r) { return Math.hypot(player.position.x - b.mesh.position.x, player.position.z - b.mesh.position.z) < r; }
+  function snowClear(b) {                              // nothing in the way at head height, by the test the ball itself is stopped with
+    var p = player.position, q = b.mesh.position, d = Math.hypot(q.x - p.x, q.z - p.z);
+    for (var s = 0.4; s < d - 0.6; s += 0.4) if (solid(p.x + (q.x - p.x) * s / d, 2, p.z + (q.z - p.z) * s / d)) return false;
+    return true;
+  }
+  function snowHit(b, secs) { b.ko = secs; b.chase = false; rebut(b); }        // a snowball landed (festive.js)
+  function snowNpc() { showToast('THAT WAS A COLLEAGUE'); blip(200, .08); }
   function rebut(b) {
     b.flee = 7; b.cool = 2; rebuttals++;
-    showToast(['REBUTTED!', 'RESPONSE TO REVIEWERS SENT', 'SEE SUPPLEMENTARY NOTE 4', 'WE THANK THE REVIEWER'][rebuttals & 3]);
+    showToast(fest ? FEST_LINES[(rebuttals - 1) % FEST_LINES.length] : ['REBUTTED!', 'RESPONSE TO REVIEWERS SENT', 'SEE SUPPLEMENTARY NOTE 4', 'WE THANK THE REVIEWER'][rebuttals & 3]);
     blip(880, .08); setTimeout(function () { blip(1174, .1); }, 90);
   }
   function caught(b) {
@@ -1578,7 +1617,13 @@
     var p = b.mesh.position;
     if (d > b.range) return false;
     if (d > 0.3 && Math.abs(navTurn(Math.atan2(px - p.x, pz - p.z), b.look)) > SN_HALF) return false;
-    return navLos(p.x, p.z, px, pz);
+    return eyeLos(p.x, p.z, px, pz);
+  }
+  function eyeLos(ax, az, bx, bz) {                   // navLos for the eyes: a frozen lake (Christmas) is nothing to see over
+    if (!fest) return navLos(ax, az, bx, bz);
+    var dx = bx - ax, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / 0.5), i, x, z;
+    for (i = 1; i <= n; i++) { x = ax + dx * i / n; z = az + dz * i / n; if (navCell[navIdx(x, z)] !== 0 && footing(x, z, NAV_R)) return false; }
+    return true;
   }
   function snakeAlert(b, px, pz, heard) {
     b.sn = 1; b.lostT = 0; b.lsx = px; b.lsz = pz; b.sus = 0; b.plan = 0; b.pause = 0; snakeMark(b, '!');
@@ -1635,7 +1680,7 @@
       } else if (b.sn === 1) {
         b.lostT += SN_LOOK;
         if (b.lostT >= SN_LOST) snakeLost(b, '?', b.lsx, b.lsz, 2);
-      } else if (b.sn === 0 && snBoxed && b.susCool <= 0 && d < SN_SUSD && Math.abs(navTurn(Math.atan2(dx, dz), b.look)) < 0.35 && navLos(p.x, p.z, px, pz)) {
+      } else if (b.sn === 0 && snBoxed && b.susCool <= 0 && d < SN_SUSD && Math.abs(navTurn(Math.atan2(dx, dz), b.look)) < 0.35 && eyeLos(p.x, p.z, px, pz)) {
         b.sus += SN_LOOK;                              // a box in the middle of his view that was not there before
         if (b.sus >= SN_SUS) { b.sus = 0; b.susCool = 12; snakeLost(b, '?', px, pz, 4); }
       } else if (b.sus > 0) b.sus = Math.max(0, b.sus - SN_LOOK);
@@ -1745,6 +1790,22 @@
     return Math.abs(x) > WORLD + 4 || Math.abs(z) > WORLD + 4;
   }
 
+  // collide() for a shot at something in the air (boss.flies): it goes over whatever is lower than it. A building is its walls
+  // (c.h) and its pyramid roof; anything round without a height of its own is a tree, a lamp or a colleague.
+  function solid(x, y, z) {
+    for (var i = 0; i < colliders.length; i++) {
+      var c = colliders[i];
+      if (c.r !== undefined) { if (!c.water && y < (c.h || (c.r < 0.3 ? 3.4 : c.r < 1.2 ? 4.5 : 2.6)) && Math.hypot(x - c.x, z - c.z) < c.r + 0.05) return true; continue; }
+      var dx = x - c.x, dz = z - c.z, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0), u = Math.max(Math.abs(dx * k - dz * s) / c.hw, Math.abs(dx * s + dz * k) / c.hd);
+      if (u < 1 && y < (c.h || 6) * (1 + 0.45 * (1 - u))) return true;
+    }
+    return Math.abs(x) > WORLD + 40 || Math.abs(z) > WORLD + 40;
+  }
+
+  function skyLift() { var k = Math.min(1, camDist / 14); return fest ? fest.lift(camPitch) * k * k : 0; }    // New Year's Eve: the view tips up to where the fireworks are, unless he has dragged it down
+  // the man's own collide(): at Christmas the lake is frozen and he may walk out on it
+  function footing(x, z, r) { return collide(x, z, r, !!(fest && fest.frozen())); }
+
   var tmp = new THREE.Vector3(), tmpC = new THREE.Color();
   function applyDread(t) {
     var d = dread, e = d;
@@ -1806,8 +1867,10 @@
     if (!dialogOpen) {
       if (keys.up) iz -= 1; if (keys.down) iz += 1; if (keys.left) ix -= 1; if (keys.right) ix += 1;
     }
-    var moving = ix !== 0 || iz !== 0;
-    if (moving) {
+    var moving = ix !== 0 || iz !== 0, skating = false;
+    if (fest && !endgame) { var kl = Math.hypot(ix, iz) || 1, ks = Math.sin(camYaw), kc = Math.cos(camYaw); skating = fest.skate(dt, { player: player, pstate: pstate, wx: (ix * kc + iz * ks) / kl, wz: (-ix * ks + iz * kc) / kl, collide: footing }); }   // on the ice (winter.js) he slides
+    if (skating) { }
+    else if (moving) {
       // camera-relative movement
       var len = Math.hypot(ix, iz); ix /= len; iz /= len;
       var s = Math.sin(camYaw), c = Math.cos(camYaw);
@@ -1817,19 +1880,19 @@
       pstate.yaw += d * Math.min(1, dt * 14);
       pstate.speed = Math.min(9, pstate.speed + dt * 40);
       var step = pstate.speed * dt, nx = player.position.x + wx * step, nz = player.position.z + wz * step, slid = false, sa, sk, sx, sz;
-      if (!collide(nx, nz, 0.5)) { player.position.x = nx; player.position.z = nz; slid = true; }
+      if (!footing(nx, nz, 0.5)) { player.position.x = nx; player.position.z = nz; slid = true; }
       else {
         // Blocked: slide. The buildings face the fountain, so most walls are diagonal and the old x-then-z split
         // stuck on them. Swing the heading away from the wall, nearest side first, and keep the tangent speed.
         for (sk = 1; sk <= 5 && !slid; sk++) for (sa = -1; sa <= 1 && !slid; sa += 2) {
           var ang = Math.atan2(wx, wz) + sa * sk * 0.2618, sp = step * Math.cos(sk * 0.2618);
           sx = player.position.x + Math.sin(ang) * sp; sz = player.position.z + Math.cos(ang) * sp;
-          if (!collide(sx, sz, 0.5)) { player.position.x = sx; player.position.z = sz; slid = true; }
+          if (!footing(sx, sz, 0.5)) { player.position.x = sx; player.position.z = sz; slid = true; }
         }
       }
       if (!slid) {                                         // into a corner: the old axis split, which can still inch along one face
-        if (!collide(nx, player.position.z, 0.5)) player.position.x = nx;
-        if (!collide(player.position.x, nz, 0.5)) player.position.z = nz;
+        if (!footing(nx, player.position.z, 0.5)) player.position.x = nx;
+        if (!footing(player.position.x, nz, 0.5)) player.position.z = nz;
       }
     } else pstate.speed = Math.max(0, pstate.speed - dt * 50);
     player.rotation.y = pstate.yaw;
@@ -1843,6 +1906,7 @@
     if (hats) try { hats.update(dt, { speed: pstate.speed, air: pstate.air, vy: pstate.vy, yaw: pstate.yaw, moving: moving, t: t, box: running && !dialogOpen && !fp && !over && !endgame }); } catch (e) { hats = null; }
     player.position.y = pstate.air ? pstate.y : (pstate.speed > 0.5 ? Math.abs(Math.sin(pstate.walkT)) * 0.08 : 0);
     // landing squash
+    if (fest) fest.skatePose(dt, { player: player, pstate: pstate, skating: skating });
     var sq = pstate.land > 0 ? Math.sin(pstate.land / 0.18 * Math.PI) * 0.18 : 0; player.scale.set(1 + sq, 1 - sq, 1 + sq);
     }
     // fountain drops (the dive throws them outward for a moment) + clouds
@@ -1854,6 +1918,7 @@
     });
     clouds.forEach(function (c) { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; });
     if (hween) try { hween.update(dt, { t: t, endgame: endgame }); } catch (e) {}
+    if (fest) try { fest.update(dt, { baddies: BADDIES, npcs: NPCS, player: player, collide: collide, solid: solid, endgame: endgame, santa: !!(boss && boss.flies), onHit: snowHit, onNpc: snowNpc, run: Math.min(1, pstate.speed / 9), walk: pstate.walkT, air: pstate.air, driving: driving, car: driving && W ? { x: W.pos.x, z: W.pos.z, yaw: W.yaw } : null }); } catch (e) {}
 
     // camera. The swoop into first person (k 0 -> 1) leaves from the orbit view he last saw (swoopYaw, kept by enterFP)
     // and flies straight down that line of sight into his head - a line the player has just seen clear - turning from
@@ -1868,7 +1933,7 @@
       var wc = W.placeCamera(camera, dt, fp ? 'turret' : 'drive', camYaw, fpPitch); camYaw = wc.yaw; fpPitch = wc.pitch;
     } else if (!fp) {
       camera.position.lerp(tmp.set(cx, cy, cz), Math.min(1, dt * 6));
-      camera.lookAt(player.position.x, 1.6 + hatLift + player.position.y * 0.5, player.position.z);
+      camera.lookAt(player.position.x, 1.6 + hatLift + skyLift() + player.position.y * 0.5, player.position.z);
     } else {
       var k = fpBlend * fpBlend * (3 - 2 * fpBlend), dir = viewDir();
       var hx = player.position.x, hy = 2.25 + player.position.y, hz = player.position.z;
@@ -1890,9 +1955,13 @@
 
     // prompt: a target (sign, colleague, reviewer), else the Warthog, else the fountain's rim; none from the car or mid-hop
     var near = nearbyTarget(), ptxt = null, px2 = player.position.x, pz2 = player.position.z;   // nearbyTarget is null in the endgame and the car
+    var ball = fest && running && !endgame && !driving && diveT < 0 && !(near && near.kind !== 'baddie') && !(SNAKE && snBoxed) ? fest.pick(BADDIES, player, pstate.yaw, 9, snowClear) : null;
+    if (fest && near && near.kind === 'baddie') near = null;
     if (near) ptxt = near.kind === 'baddie' ? (hwTrap ? 'F: TRAP' : 'F: REBUT') : 'F: TALK';
+    else if (ball && nearMan(ball, 5)) ptxt = 'F: SNOWBALL';
     else if (carNear()) { ptxt = fp ? (padShown() ? 'B: WARTHOG' : 'E: WARTHOG') : 'F: WARTHOG'; if (fp) { px2 = W.pos.x; pz2 = W.pos.z; } }
     else if (fountainNear()) ptxt = 'F: DIVE IN?';
+    else if (ball) ptxt = 'F: SNOWBALL';
     prompt.hidden = !ptxt || dialogOpen || !hudOn;
     if (ptxt && !dialogOpen) {
       prompt.textContent = ptxt;
@@ -1934,6 +2003,7 @@
       if (name === 'silence') { R.stop(); return; }
       if (name === 'boss') { R.setDread(1); if (R.boss) R.boss(true); if (musicWanted && !R.playing) R.play('quest'); return; }
       if (name === 'quest' && LOOP === 2 && R.has && R.has('quest2')) name = 'quest2';          // the second loop has its own overworld score
+      if (fest && !musicWanted && R.cue && R.has && R.has(name)) R.cue(name);                    // Santa's track is not a boss layer: with the music off, remember it for when the pill is pressed
       if (name === 'space') { if (R.boss) R.boss(false); if (musicWanted) R.play('space'); return; }
       if (name === 'quest') { if (R.boss) R.boss(false); if (musicWanted) R.play('quest'); return; }
       if (name === 'cave') { if (R.boss) R.boss(false); if (musicWanted && R.play) R.play('cave'); return; }
@@ -1943,7 +2013,8 @@
   }
   var api = {
     THREE: THREE, root: root, view: view, scene: scene, camera: camera, renderer: renderer,
-    WORLD: WORLD, EYE: 2.25, colliders: colliders, collide: collide, safeSpot: safeSpot,
+    festive: !!fest, nye: !!(fest && fest.nye), newYear: !!(fest && fest.newYear),                                   // intro.js dresses the title screen by this
+    WORLD: WORLD, EYE: 2.25, colliders: colliders, collide: collide, solid: solid, safeSpot: safeSpot,
     player: player, pstate: pstate,
     places: PLACES, fountain: fountain, npcs: NPCS,
     flat: flat, boxMan: boxMan, pose: pose, labelSprite: labelSprite,
@@ -1999,7 +2070,9 @@
     begin();
   }
   // loop 2 fights a different boss module with the same interface (magician.js); it falls back to the editor if that file is missing
-  try { boss = (LOOP === 2 && window.QuestMagician) ? window.QuestMagician(api) : window.QuestBoss ? window.QuestBoss(api) : null; } catch (e) { console.error(e); boss = null; }
+  // Christmas: santa.js is the boss of both loops, and the year-round one stands in if it is missing or throws
+  if (fest && window.QuestSanta) try { boss = window.QuestSanta(api); } catch (e) { console.error(e); boss = null; }
+  if (!boss) try { boss = (LOOP === 2 && window.QuestMagician) ? window.QuestMagician(api) : window.QuestBoss ? window.QuestBoss(api) : null; } catch (e) { console.error(e); boss = null; }
   try { shmup = window.QuestShmup ? window.QuestShmup(api) : null; } catch (e) { console.error(e); shmup = null; }
   try { cave = window.QuestCave ? window.QuestCave(api) : null; } catch (e) { console.error(e); cave = null; }
   /* ---- THE WARTHOG (warthog.js). Only the Chief (twenty clears) has one: for everybody else W is null and nothing
@@ -2013,7 +2086,7 @@
     var chief = false; try { chief = !!(hats && hats.skin() === 'chief'); } catch (e) { chief = false; }
     if (!chief || !window.QuestWarthog) return;
     try {
-      W = window.QuestWarthog({ THREE: THREE, scene: scene, flat: flat, collide: collide, colliders: colliders, safeSpot: safeSpot, sfx: sfx, shake: api.shake, WORLD: WORLD, hills: HILLS, props: PROPS });
+      W = window.QuestWarthog({ THREE: THREE, scene: scene, flat: flat, collide: collide, colliders: colliders, safeSpot: safeSpot, sfx: sfx, shake: api.shake, WORLD: WORLD, hills: HILLS, props: PROPS, frozen: !!(fest && fest.frozen()) });
       if (!W.build({ x: mx(14), z: 2, yaw: mx(1.96) })) W = null;   // nosed east, down 30 clear units of grass: the first drive is a clean one
     } catch (e) { console.error(e); W = null; }
   })();
@@ -2051,7 +2124,7 @@
   var CHAIN = { kind: 'chain' };
   function chainHit(pos, prev) {
     if (boss && boss.active && !boss.ended && !boss.cinematic) { try { var r = boss.hitTest(pos, prev, CHAIN); if (r) return r; } catch (err) { console.error(err); } }
-    return pos.y < 0.05 || collide(pos.x, pos.z, 0.05) ? 'world' : null;
+    return pos.y < 0.05 || (boss && boss.active && boss.flies ? solid(pos.x, pos.y, pos.z) : collide(pos.x, pos.z, 0.05)) ? 'world' : null;
   }
   function driveFrame(dt, t) {
     // the boss (pushPlayerOut) or a teleport moved the man in the seat: the car goes with him
@@ -2136,6 +2209,7 @@
     endgame = true; pendingEndgame = false;
     if (dialogOpen) { dialogOpen = false; dlg.hidden = true; if (typing) { clearInterval(typing); typing = null; } }
     if (driving) carExit(true);
+    if (fest) fest.skatePose(0, { player: player, pstate: pstate, skating: false });   // off the ice, if that is where it found him
     enterFP();                                         // the only way into first person
     var k = fpKit(); if (k) k.warm(SFX_WARM);
     BADDIES.forEach(function (b) { b.mesh.visible = false; if (b.cone) b.cone.visible = false; });   // the ordinary reviewers know when to leave (and updateBaddies stops)
@@ -2155,7 +2229,7 @@
     // restart makes its own sound on this same tick, so that is the confirm: a ui.confirm here only made a chord of it.
     var k = fpKit(); if (k) k.stopAll(0.05, SFX_GROUP);
     sfx('reload', { delay: 0.2 });
-    showToast(MQ && window.QuestMagician ? 'RESUBMITTED. SENT BACK TO REVIEWER 2.' : 'RESUBMITTED. THE EDITOR IS WAITING.');
+    showToast(boss && boss.flies ? 'RESUBMITTED. THE GUEST EDITOR IS WAITING.' : MQ && window.QuestMagician ? 'RESUBMITTED. SENT BACK TO REVIEWER 2.' : 'RESUBMITTED. THE EDITOR IS WAITING.');
   }
   function launchShmup() {
     if (!shmup) { showToast('SPACE IS CLOSED TODAY.'); return; }
@@ -2209,6 +2283,7 @@
     checkVisible();
     if ((shmup && shmup.active) || (cave && cave.active)) return;   // a 2D overlay has the screen; stop paying for WebGL
     if (!visible && rendered++ > 2) return;
+    if (fest) try { fest.sky(clock.elapsedTime, camera, dread, !!(boss && boss.active && boss.night), { running: running && !over, endgame: endgame }); } catch (e) {}
     if (mgsOn) { mgsFrame(dt); return; }              // the MGS3 homage has the world (and renders it) until he lands
     if (running) update(dt); else { camYaw += dt * 0.15; update(0); }
     renderer.render(scene, camera);

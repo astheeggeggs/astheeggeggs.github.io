@@ -31,6 +31,10 @@
             loop, LIVES x50. Choosing one calls opts.onWarp({loop, level})
             exactly once; ESC or BACK returns to the title card.
 
+   CHRISTMAS (api.festive, which quest.js sets from festive.js: 24 Dec to 1 Jan,
+   ?festive=1|0): the same screens under snow. See "Christmas" below; with the
+   flag off not one pixel changes.
+
    start({host, onScore, onDone, onWarp, warp}). With opts.warp (the page was
    reloaded into the other loop by a warp) it opens straight on the title card,
    silent, with one line naming the destination; one click calls onDone.
@@ -55,6 +59,7 @@
     var LOOP = 12;                             // the attract loop, seconds
     var CARD_CAM = 170;                        // the title card's camera: the Radcliffe Camera dead centre under the logo
     var LOOP2 = !!(api && api.params && api.params.loop === 2);
+    var XMAS = !!(api && api.festive);
     // Which logo the coin buys: the Konami-style one for the Solid Snake skin, which is exactly hats.js's rule as
     // quest.js feeds it (localStorage quest.clears, overridden for one page load by ?clears=N; 10..19 = Snake);
     // the SEGA-style PALMER for everyone else. ?bootlogo=konami|sega forces either (test hook).
@@ -94,6 +99,7 @@
       white:  S(255, 255, 255), grey: S(182, 182, 182), greyD: S(109, 109, 109),
       gold:   S(255, 219, 73)
     };
+    var DIM = XMAS ? S(146, 146, 146) : C.greyD;   // the small print; a step lighter over snow
 
     /* ---------------------------------------------------------------- 4x4 ordered dither */
     var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -304,6 +310,7 @@
         if (r() > 0.64) R(x, C.winD, bx + 2 + ((r() * Math.max(1, w - 4)) | 0), base - h + 2 + ((r() * Math.max(1, h - 3)) | 0), 1, 1);
         bx += w + 1 + ((r() * 7) | 0);
       }
+      if (XMAS) snowTops(FAR, C.far2, C.starD, 2);
       for (j = 0; j < 46; j++) stip(x, C.sky4, 1 - j / 46 * 0.88, 0, base - j, MW, 1);        // haze eats the distance
       R(x, C.sky5, 0, base, MW, 4);
     }
@@ -411,6 +418,7 @@
       // dreaming spires to the right
       for (i = 0; i < 5; i++) { var sx2 = 910 + i * 22, sh2 = 40 + ((r() * 40) | 0); mass(x, sx2, base - sh2, 12, sh2, 0.28, 0.72);
         for (j = 0; j < 22; j++) { var w2 = Math.max(1, Math.round(10 * (1 - j / 22))); R(x, ditherPick(STONE, 0.6, sx2, base), sx2 + 1 + ((10 - w2) >> 1), base - sh2 - j, w2, 1); } }
+      if (XMAS) snowTops(MID, C.starD, C.star, 3);
       // --- the neon, in a dry register. Plate and glyph are sized so every joke reads.
       SIGNS = [
         { x: 150, y: 110, s: 'KEBAB VAN',    c: C.neonA, f: 0, v: 0 },
@@ -421,6 +429,7 @@
         { x: 770, y: 92,  s: 'OPEN ACCESS',  c: C.neonC, f: 0, v: 0 },
         { x: 930, y: 112, s: 'TUTORIAL 9AM', c: C.neonA, f: 2, v: 0 }
       ];
+      if (XMAS) SIGNS.forEach(function (n) { if (n.s === 'VIVA') n.s = 'NOEL'; else if (n.s === 'PUNTS') n.s = 'SLEIGHS'; });
       for (i = 0; i < SIGNS.length; i++) {
         SIGNS[i].w = SIGNS[i].v ? 14 : SIGNS[i].s.length * 8 + 8;
         SIGNS[i].h = SIGNS[i].v ? SIGNS[i].s.length * 9 + 6 : 16;
@@ -489,6 +498,7 @@
           R(x, C.black, wx - 1, wy - 1, 5, 7); R(x, r() > 0.55 ? C.winM : C.winD, wx, wy, 3, 5); }
         bx += w;
       }
+      if (XMAS) { snowTops(NEAR, C.far2, C.starD, 3); snowStreet(x, base); }
       // lamp posts: a tight halo, then a long pool of light broken up on the wet road
       for (i = 26; i < NW; i += 150 + ((r() * 70) | 0)) {
         var lx = i, ly = base - 38;
@@ -496,6 +506,7 @@
         R(x, C.near0, lx, ly, 3, 42); R(x, C.near1, lx, ly, 1, 42);
         R(x, C.black, lx - 3, ly - 6, 9, 7); R(x, C.lampG, lx - 2, ly - 5, 7, 5); R(x, C.lampW, lx - 1, ly - 4, 5, 3);
         R(x, C.near0, lx - 3, ly - 8, 9, 2);
+        if (XMAS) { R(x, C.star, lx - 3, ly - 10, 9, 2); R(x, C.white, lx - 1, ly - 11, 5, 1); LAMPS.push(lx + 1); }
         for (j = 0; j < 22; j++) {
           var dy = (j - 9) / 11, q2 = 1 - dy * dy; if (q2 <= 0) continue;
           var ww = Math.round(26 * Math.sqrt(q2)), co = Math.round(11 * Math.sqrt(Math.max(0, q2 - 0.42)));
@@ -561,8 +572,87 @@
         R(x, ditherPick(TRAMP, t * 0.94 + 0.06, i, j), i, j, 1, 1);
         if (ly >= 0 && ly <= 1) R(x, C.white, i, j, 1, 1);
       }
+      if (XMAS) snowTitle(x, on, W, H);
       TITLEW = TITLE.width; TITLEH = TITLE.height;
     }
+
+    /* ---------------------------------------------------------------- Christmas
+       Snow lies on whatever has open sky above it (snowTops reads the layer back and caps every exposed top), on the
+       lettering, and in the street; bulbs hang from lamp to lamp; a sleigh crosses the moon. Everything that moves is a
+       12 s harmonic, so the attract still loops exactly. */
+    var LAMPS = [], TREES = [287, 543, 731], BULBS = [C.neonR, C.neonG, C.gold, C.neonC, C.neonM], HATX = 0, HATY = 0;
+    var HAT = ['.....rrrr.....', '...rrrrrrrr...', '..rrrrrrrrrr..', '..rrrrrrrrRRr.', '.rrrrrrrRR.RR.', '.rrrrrrrR..ww.', 'rrrrrrrrR.wwww', 'wwwwwwwwww.ww.', 'wwwwwwwwwww...', 'gwwwwwwwwwg...'];
+    var SLEIGH = ['.........................r....', '........................rr.k..', 'b..b..b..b..b..b........ww.kk.', '.bb.bb.bb.bb.bb.bb.....rrrkkk.', '.bb.bb.bb.bb.bb.bb..R..rrrkkkR', 'gggggggggggggggggggggRRRRRRRRR', 'b.bb.bb.bb.bb.bb.bb..RRRRRRRR.', '....................gg.g...g..', '.....................gggggggg.'];
+    function snowTops(cv, lo, hi, deep) {
+      var x = cv.getContext('2d'), W = cv.width, H = cv.height, d = x.getImageData(0, 0, W, H).data, r = rng(2512), i, j, k, n;
+      for (i = 0; i < W; i++) for (j = 1; j < H - 40; j++) {
+        if (d[(j * W + i) * 4 + 3] < 128 || d[((j - 1) * W + i) * 4 + 3] >= 128) continue;
+        n = 1 + ((r() * deep) | 0);
+        for (k = -1; k < n; k++) R(x, k === n - 1 ? lo : hi, i, j + k, 1, 1);
+      }
+    }
+    function snowStreet(x, base) {
+      var r = rng(1225), i, n = 3, y;
+      for (y = 0; y < 20; y++) stip(x, C.far2, 0.6 - y * 0.028, 0, base + 4 + y, NW, 1);
+      for (i = 0; i < NW; i++) { if (r() > 0.6) n = Math.max(2, Math.min(6, n + (r() > 0.5 ? 1 : -1))); R(x, C.starD, i, base + 1 - (n >> 1), 1, n + 2); R(x, C.star, i, base - (n >> 1), 1, 2); }
+      TREES.forEach(function (tx) {
+        for (var t = 0; t < 5; t++) for (var k = 0; k < 13; k++) { var w = 3 + t * 4 + Math.round(k * 0.9), ty = base - 62 + t * 11 + k; R(x, k > 10 ? C.near0 : S(0, 73, 36), tx - w, ty, w * 2, 1); R(x, S(36, 109, 73), tx - w, ty, w, 1); if (k === 12) { R(x, C.star, tx - w - 1, ty, 5, 1); R(x, C.starD, tx + w - 5, ty, 5, 1); } }
+        R(x, C.stoneD, tx - 3, base + 3, 6, 4); R(x, C.gold, tx - 1, base - 69, 2, 8); R(x, C.gold, tx - 4, base - 67, 8, 2);
+        R(x, C.neonR, tx - 17, base, 9, 7); R(x, C.gold, tx - 13, base, 2, 7); R(x, C.neonC, tx + 8, base + 1, 8, 6); R(x, C.white, tx + 11, base + 1, 2, 6);
+      });
+    }
+    function snowTitle(x, on, W, H) {                                  // a drift along the top of every stroke that has the sky above it, and icicles
+      var r = rng(77), i, j, k, n, first = -1;
+      for (i = 0; i < W; i++) for (j = 0; j < H; j++) {
+        if (!on(i, j)) continue;
+        var open = j === 6 || j === 6 + 30 || (!on(i, j - 1) && (j < 10 || (j > 34 && j < 40)));
+        if (open && !on(i, j - 1)) {
+          if (first < 0) { first = i; HATX = i; HATY = j; }
+          var edge = !on(i - 1, j) || !on(i + 1, j); n = edge ? 2 : 3 + ((r() * 2.6) | 0);
+          R(x, C.black, i, j - (edge ? 3 : 4), 1, 1); for (k = edge ? -2 : -3; k < n; k++) R(x, k >= n - 1 ? C.star : C.white, i, j + k, 1, 1); if (!edge && n > 4) R(x, C.starD, i, j + n, 1, 1);
+        }
+      }
+    }
+    function sprite(x, rows, ox, oy, col) { for (var j = 0; j < rows.length; j++) for (var i = 0; i < rows[j].length; i++) { var c = rows[j].charAt(i); if (c !== '.') R(x, typeof col === 'string' ? col : col[c], ox + i, oy + j, 1, 1); } }
+    var HATC = { r: C.neonR, R: C.red1, w: C.white, g: C.star }, FLAKES = null;
+    function flakes() {
+      var r = rng(24), i; FLAKES = [];
+      for (i = 0; i < 130; i++) FLAKES.push({ x: r() * VW, y: r() * VH, n: 1 + ((r() * 4) | 0), a: 3 + r() * 9, p: r() * 6.283, h: 1 + ((r() * 3) | 0), s: i % 9 === 0 ? 2 : 1 });
+    }
+    function drawXmas(x, cam, t) {
+      var near = Math.round(cam * 1.5), i, k, w = 6.28318530718 / LOOP;
+      for (i = 0; i < TREES.length; i++) {                             // the trees' lights
+        var tx = TREES[i] - near; if (tx < -40 || tx > VW + 40) continue;
+        for (k = 0; k < 16; k++) { var row = k % 5, wd = 4 + row * 4 + 7, on2 = Math.sin(t * w * (6 + k % 4) + k * 2.1) > -0.35; R(x, on2 ? BULBS[k % 5] : C.near2, tx - wd + ((k * 7) % (wd * 2)), 188 - 62 + row * 11 + 8 + (k % 3), 2, 2); }
+      }
+      for (i = 0; i + 1 < LAMPS.length; i++) {                         // bulbs from lamp to lamp
+        var a = LAMPS[i] - near, b = LAMPS[i + 1] - near, L = b - a; if (b < 0 || a > VW) continue;
+        for (k = 0; k <= L; k++) { var u = k / L, y = 139 + Math.round(6 * 4 * u * (1 - u)), q3 = (k / 9) | 0; R(x, C.steelD, a + k, y, 1, 1); if (k % 9 === 4) { var lit = Math.sin(t * w * 9 + q3 * 1.9) > -0.5; if (lit) stip(x, BULBS[q3 % 5], 0.3, a + k - 2, y, 6, 5); R(x, lit ? BULBS[q3 % 5] : C.steelD, a + k, y + 1, 2, 3); } }
+      }
+      if (!FLAKES) flakes();
+      for (i = 0; i < FLAKES.length; i++) { var f = FLAKES[i], fy = (f.y + f.n * VH * t / LOOP) % VH, fx = (f.x + f.a * Math.sin(t * w * f.h + f.p) - cam * 0.15 * f.s) % VW; R(x, f.n > 1 ? C.white : C.starD, fx < 0 ? fx + VW : fx, fy, f.s, f.s); }
+    }
+    function drawSleigh(x, cam, t) {                                   // once a loop, in from the right, over the moon and away
+      var p = ((t % LOOP) - 2) / 7.5; if (p < 0 || p > 1) return;
+      var sx = VW + 4 - p * (VW + 72), sy = 7 + Math.round(2 * Math.sin(p * 12.566)), mx0 = 236 - cam * 0.12, i, rows = SLEIGH;
+      var over = sx + 30 > mx0 + 2 && sx < mx0 + 32;                   // a silhouette while the moon is behind it
+      sprite(x, rows, Math.round(sx), sy, over ? C.black : { r: C.neonR, R: C.red1, w: C.white, b: C.stoneL, g: C.gold, k: C.stoneM });
+      for (i = 0; i < 12; i++) R(x, i % 3 ? C.gold : C.white, sx + 31 + i * 3, sy + 5 + Math.round(2 * Math.sin(i * 1.7 + t * 6.28318530718 / LOOP * 24)), 1, 1);
+    }
+    // New Year's Eve (api.nye): bursts over the city, behind the roofs. Each has its place in the loop, so the twelve seconds still meet
+    var NYE = XMAS && !!api.nye, BURSTS = [[0.4, 60, 34, 30, 0], [1.5, 262, 50, 26, 1], [2.3, 150, 26, 34, 2], [3.6, 36, 58, 24, 1], [4.4, 210, 30, 32, 0], [5.6, 104, 44, 28, 2], [6.5, 290, 28, 28, 0], [7.4, 176, 52, 24, 1], [8.3, 72, 24, 34, 2], [9.3, 240, 44, 30, 0], [10.2, 130, 34, 30, 1], [11.1, 20, 36, 26, 2]];
+    function drawFireworks(x, t) {
+      for (var i = 0; i < BURSTS.length; i++) {
+        var b = BURSTS[i], a = (t - b[0]) % LOOP, k, n, u, v, c = [C.neonR, C.gold, C.neonC][b[4]], an; if (a < 0) a += LOOP; if (a > 2.5) continue;
+        if (a < 0.7) { u = a / 0.7; u = u * (2 - u); for (k = 0; k < 5; k++) { v = u - k * 0.035; if (v > 0) R(x, k ? C.gold : C.white, b[1], 190 - (190 - b[2]) * v, 1, 2); } continue; }     // going up
+        a -= 0.7; u = 1 - Math.exp(-3.2 * a); n = 44;
+        for (k = 0; k < n; k++) {
+          an = k * 2.39996; v = (b[4] === 1 && k % 2 ? 0.55 : 0.8 + (k * 7 % 5) * 0.05) * b[3] * u; if (a > 1.0 && (k * 5 + ((a * 12) | 0)) % 3) continue;                                                      // it breaks up as it goes
+          R(x, a < 0.12 ? C.white : a > 1.2 ? C.starD : k % 4 === 0 ? C.white : c, b[1] + Math.cos(an) * v, b[2] + Math.sin(an) * v * 0.92 + 9 * a * a, a < 0.5 && k % 3 === 0 ? 2 : 1, a < 0.5 && k % 3 === 0 ? 2 : 1);
+        }
+      }
+    }
+    function drawHat(x, ty) { sprite(x, HAT, Math.round((VW - TITLEW) / 2) + HATX - 3, ty + HATY - 11, C.black); sprite(x, HAT, Math.round((VW - TITLEW) / 2) + HATX - 4, ty + HATY - 12, HATC); }
 
     /* ---------------------------------------------------------------- scene assembly */
     var built = false;
@@ -572,7 +662,7 @@
     }
     function freeAll() {                           // drop every canvas and cache; buildAll() makes them again
       SKY = STARS = MOON = FAR = MID = NEAR = TITLE = LOGO = KLOGO = null;
-      SIGNS = []; TWINK = []; patCache = {}; clearText(); built = false;
+      SIGNS = []; TWINK = []; LAMPS = []; FLAKES = null; patCache = {}; clearText(); built = false;
     }
 
     /* ---------------------------------------------------------------- drawing */
@@ -598,33 +688,35 @@
         if (s > 0.55) R(x, s > 0.9 ? C.white : C.star, tw.x - sk, tw.y, 1, 1);
       }
       x.drawImage(MOON, 236 - sk, 1);
+      if (NYE) drawFireworks(x, t); if (XMAS) drawSleigh(x, cam, t);
       x.drawImage(FAR, -far, 0);
       x.drawImage(MID, -mid, 0);
       x.drawImage(NEAR, -near, 0);
       drawSigns(x, mid, t, mask);           // last, so no near rooftop ever cuts a joke in half
+      if (XMAS) drawXmas(x, cam, t);
     }
 
     function attractCam(t) { return 290 + 30 * Math.sin(t / LOOP * 6.28318530718); }
     function drawAttract(x, t) {
       drawCity(x, attractCam(t), t, null);
-      x.drawImage(TITLE, Math.round((VW - TITLEW) / 2), 18);
+      x.drawImage(TITLE, Math.round((VW - TITLEW) / 2), 18); if (XMAS) drawHat(x, 18);
       scrim(x, 150, 58, 0.48);
       if ((t % 1.0) < 0.62) textOC(x, 'INSERT COIN', 160, 158, 16, C.gold, C.black, 1);
       textOC(x, 'CLICK FOR SOUND', 160, 182, 8, C.grey, C.black, 1);
-      textOC(x, '1 CREDIT = 1 CAREER', 160, 196, 8, C.greyD, C.black, 1);
+      textOC(x, '1 CREDIT = 1 CAREER', 160, 196, 8, DIM, C.black, 1);
     }
 
     /* ---- the title card. t = 0 is the coin: a white flash, a whip pan to the card's
             camera under it, the logo slamming back in from the top of the frame
             with a shake on landing, then the plate and the prompt dissolving in. ---- */
     var SUB = 'THE ROAD TO PUBLICATION', SUB_Y = 128, SUB_BOX = plateBox(SUB, SUB_Y, 8);
-    var TAG = LOOP2 ? 'SECOND LOOP · MASTER QUEST' : 'REVIEWER 2 IS ALREADY HERE';
-    var CREDIT = LOOP2 ? 'CREDIT 02' : 'CREDIT 01', COPY = '© 2026 D. PALMER', ETHICS = 'ETHICS APPROVAL PENDING';
+    var TAG = LOOP2 ? 'SECOND LOOP · MASTER QUEST' : XMAS ? (api.nye ? 'REVISE AND RESUBMIT TO NEXT YEAR' : 'REVIEWER 2 DOES NOT TAKE HOLIDAYS') : 'REVIEWER 2 IS ALREADY HERE';
+    var CREDIT = LOOP2 ? 'CREDIT 02' : 'CREDIT 01', COPY = '© 2026 D. PALMER', ETHICS = XMAS ? 'DIE HARD IS A CHRISTMAS FILM (P<0.05)' : 'ETHICS APPROVAL PENDING';
     var coinCam = 290;                        // where the attract camera stood when the coin went in
     // cut the card's glyphs before the coin, so the frame the logo lands on draws from cache alone
     function warmCard() {
       var s = [[SUB, 8, C.gold], [TAG, 8, LOOP2 ? C.gold : C.grey], ['PRESS START', 16, C.white], ['PRESS START', 16, C.gold],
-               [COPY, 8, C.grey], [ETHICS, 8, C.greyD], [CREDIT, 8, C.greyD]], i;
+               [COPY, 8, C.grey], [ETHICS, 8, DIM], [CREDIT, 8, DIM]], i;
       for (i = 0; i < s.length; i++) { tinted(s[i][0], s[i][1], s[i][2]); tinted(s[i][0], s[i][1], C.black); }
     }
     function drawTitleCard(x, t) {
@@ -638,7 +730,7 @@
       x.restore();
       if (t < 0.22) ty = Math.round(-TITLEH + (18 + TITLEH) * smooth(t / 0.22));
       else ty = 18 + (land < 0.12 ? 4 : (Math.sin(t * 1.1) > 0.97 ? 1 : 0));
-      x.drawImage(TITLE, Math.round((VW - TITLEW) / 2), ty);
+      x.drawImage(TITLE, Math.round((VW - TITLEW) / 2), ty); if (XMAS) drawHat(x, ty);
       if (a > 0) {
         plate(x, SUB, SUB_Y, 8, C.gold, a);
         scrim(x, 140, 76, 0.80 * a);
@@ -646,8 +738,8 @@
         if (((t - 0.65) % 1.0) < 0.62) textOC(x, 'PRESS START', 160, py, 16, C.white, C.black, a);
         if (warpLine) textOC(x, warpLine, 160, 175, 8, C.neonG, C.black, a);
         textOC(x, COPY, 160, 188, 8, C.grey, C.black, a);
-        textOC(x, ETHICS, 160, 198, 8, C.greyD, C.black, a);
-        text(x, CREDIT, 8, 207, 8, C.greyD, a);
+        textOC(x, ETHICS, 160, 198, 8, DIM, C.black, a);
+        text(x, CREDIT, 8, 207, 8, DIM, a);
       }
       if (t < 0.30) stip(x, C.white, 1 - t / 0.30, 0, 0, VW, VH);
       if (flourish > 0) {

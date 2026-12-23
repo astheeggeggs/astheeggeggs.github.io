@@ -1,5 +1,46 @@
 # Handover — astheeggeggs.github.io (updated 2026-10-29; the 2026-10-12, 2026-10-11, 2026-10-10, 2026-10-04 and 2026-09-21 text follows below)
 
+## 2026-12-23: CHRISTMAS SKIN (committed and pushed to rebuild-with-game; live only once Duncan pushes master. Tested in headless Chrome)
+Duncan: a festive skin "from christmas eve until new years", snow, outfits for reviewers and NPCs, snowballs instead of
+rebuts, Santa in his sleigh as the boss with reindeer to take out, then he plummets and explodes, presents erupt, then the
+usual link to the shooter. Then: festive title screen; Santa shouts "ho ho ho"; Die Hard / Lethal Weapon style puns welcome.
+- **When**: 24 Dec to 1 Jan inclusive, visitor's own date. `?festive=1|0` forces it. `festive.js` owns the rule (`fest.on`);
+  `api.festive` passes it to intro.js. Beats Halloween if both are forced.
+- **Files**: new `assets/js/festive.js` (snow, outfits, decorations, snowballs) and `assets/js/santa.js` (boss, same
+  interface as boss.js plus `flies` and `night`; interfaces in the headers). `quest.js`: the CHRISTMAS block, `action()`,
+  prompt, `solid()` (height-aware shot test, used while `boss.flies` and by snowballs), boss choice. `boss.js`: `start({launch:true})`
+  = only the rocket. `intro.js`: "Christmas" section. `warthog.js`, rocks, benches, NPCs: a collider height `h`.
+- **Rules**: snowballs for every skin; the jumper only for the plain man (hat only at zero clears). Santa is the boss in both
+  loops, harder in loop 2; if santa.js is missing or throws, the usual boss stands in. Gerald (the lead, with a headlamp) is
+  shielded until the other eight are down. The toast lines are `FEST_LINES` (quest.js), his shouts `NAUGHTY/LOST/LAUGHS` (santa.js).
+- **Tested**: date gate at each boundary; skin off = HEAD (scene graph, 27 title frames and 80 frames of reviewer movement
+  identical; skin on differs); attract loop still exact at 12 s; snowball hit, miss, lake, pick order; fight, fall, eruption,
+  rocket and shooter in both loops; REJECTED and retry; each module missing or throwing; `regress.mjs`.
+- **Not tested**: real frame rate, a real phone, the balance with a human, the Snake and Chief skins in the snow (code review
+  only). Voice audition: `.dev/tmp/festive/ho-ho-ho.wav`. Harness: `.dev/tmp/festive/lib.mjs` (serves js from disk, `window.__q`).
+- **THE FOUR EXTRAS (12-23, Duncan: "ooo, I love your other ideas - go for it!")**, all in new files:
+  - `winter.js` (`QuestWinter`, built by festive.js in `decorate`, reached through the festive kit): footprints (the man and the
+    reviewers), tyre tracks, blade scratches; skating (`footing()` in quest.js lets him onto the lake, `fest.skate` moves him there in
+    place of the walking code, a jump spins and the judges mark it; the Warthog slides instead of wallowing: `frozen` in warthog.js);
+    New Year's Eve = 31 Dec, and 1 Jan until 06:00: dark town, fireworks, the coming year in lights, a countdown at the visitor's own
+    midnight. The view starts lower that night (`camPitch`) and tips up (`skyLift`) or nobody would see the sky.
+    Test: `?festive=nye&midnight=20`. intro.js `drawFireworks` is the title screen's, on the 12 s loop.
+  - `carol.js` (Riff plug-in, tracks `carol` and `carol2`): Leontovych's "Shchedryk" as speed metal, Santa's fight music. His tune
+    (died 1921, public domain); the riffs, choir and counter-tune are ours. NEVER add the 1936 English words (still in copyright).
+    Audition: `.dev/tmp/festive/carol.wav`, `carol2.wav`. Levels: melody parts about level with the guitars, whole mix = `magician`.
+  - The ice is a refuge from the reviewers (they stop at the shore): accepted, the clock still runs.
+  - Reviewed 12-23 (4 reviewers, 4 sceptics): 10 real defects, 9 fixed. LEFT: the date is read once per page load, so a tab left open
+    overnight keeps yesterday's skin until it is reloaded (Halloween does the same).
+  - Tests: `.dev/tmp/festive/w1..w7.mjs`, `c1.mjs`, `car.cjs`. Run every Chrome through `.dev/with-chrome.sh` (a lock).
+- **NEXT, asked for 12-23**: "an ultra-realistic version for new years day, inspired by GTA VI", after this is done. It would
+  take 1 Jan from the Christmas window.
+
+## 2026-11-07: COMMITTED a6b1608 and pushed to rebuild-with-game (NOT on master/live until Duncan pushes master)
+Review fixes verified 11-07 with defaultPrevented checks + positive controls (codec lines auto-advance, so counting
+lines is not a valid test): page Space claimed; Space/Enter on a focused outside link, Space while scrolled away,
+a 60 px drag and a cancelled pointer all left alone; tap claimed; SKIP x2 skips; 0 errors; regress all passed.
+Jekyll had stopped (restart it if curl gives 000). The 6-14 s load block was not investigated further.
+
 ## 2026-11-02: PAUSED mid-verification at Duncan's request (the test Chromes were slowing his laptop)
 Duncan approved the codec script and said "go ahead" (= commit Konami logo + jingle + MGS intro together, no
 Co-Authored-By line, push to `rebuild-with-game`; Duncan pushes master himself). Before committing, an independent

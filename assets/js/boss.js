@@ -1937,7 +1937,7 @@
       opts = opts || {};
       if (self.active) guard(stop);
       guard(function () {
-        ensureStyle(); fxInit(); prjInit(); saveEnv(); warmSfx();
+        ensureStyle(); fxInit(); prjInit(); saveEnv(); if (!opts.launch) warmSfx();
         maxHp = Math.max(1, Math.min(9999, parseInt(opts.hp, 10) || 100));
         total = 0; pT = 0; fired = false; out = null; boss = null; F = null; phase = '';
         self.active = true; self.cinematic = false; self.ended = false; musicOn = false;
@@ -1947,6 +1947,7 @@
         api.view.addEventListener('pointerdown', onSkip);
         if (api.root && api.root.addEventListener) api.root.addEventListener('pointerdown', onSagePad, true);
         // a restarted fight does not confiscate the gun: losing it to a rejection would be cruel
+        if (opts.launch) { setPhase('outro'); return; }        // somebody else's fight (santa.js): only the rocket, from where he stands, then onBossDefeated
         if (gaveGun) api.setWeapon({ kind: 'bfg', rate: BFG.rate, speed: BFG.speed, gravity: 0 });
         if (opts.retry) {
           destroyTown(true); finishDestruction();

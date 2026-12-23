@@ -95,6 +95,11 @@ screen, and Space, F or a click retries the fight.
 | `assets/js/boss.js` (`window.QuestBoss`) | THE EDITOR-IN-CHIEF. A House of the Dead 2 dossier card names the weak point, then a 17-unit boss falls out of the sky and the landing destroys every building, crushes the fountain and takes each collider with it. Only the H-INDEX badge counts; it is guarded by orbiting journal covers and opens on attack wind-ups. At zero: MANUSCRIPT ACCEPTED, and the manuscript becomes a rocket. |
 | `assets/js/shmup.js` (`window.QuestShmup`) | PUBLISH OR PERISH. A vertical bullet-hell shooter in an arcade bezel — DoDonPachi tap-shot versus hold-laser with a HIT chain, crossed with Truxton's three colour weapons and skull bomb. Stage 1 COPYEDITING → THE TYPESETTER → Stage 2 PROOFS → THE IMPACT FACTOR, then the PUBLISHED! ending. Unlimited continues. |
 
+From 24 December to 1 January (visitor's date; `?festive=1` or `0` forces it) `assets/js/festive.js` and
+`assets/js/santa.js` put the town, the title screen and the boss into a Christmas skin. `winter.js` is what the snow is
+for (footprints, the frozen lake) and New Year's Eve (`?festive=nye`, with `&midnight=20` to bring midnight closer);
+`carol.js` is the boss's music, Leontovych's *Shchedryk* (public domain) as speed metal.
+
 When the boss lands, a **PROFESSOR EMERITUS** appears in the rubble. Talk to him
 and he says *"IT'S DANGEROUS TO GO ALONE! TAKE THIS."* and hands over a BFG9000,
 which punches through the guard and does far more damage per hit. He is entirely

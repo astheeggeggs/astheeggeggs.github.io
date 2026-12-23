@@ -58,7 +58,7 @@
     var PITCH_MIN = -0.32, PITCH_MAX = 0.72;
     var S = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, vF: 0, steer: 0, bounce: 0, bv: 0, pitch: 0, roll: 0, yawRate: 0, skidT: 0, bumpT: 0, thr: 0 };
     var car = null, body = null, wheels = [], front = [], tur = null, gunP = null, barrels = null, flash = null, muzzle = null, eject = null;
-    var col = { x: 0, z: 0, hw: HW, hd: HL, yaw: 0 };
+    var col = { x: 0, z: 0, hw: HW, hd: HL, yaw: 0, h: 2 };   // h: how high it stops a shot (quest.js, solid)
     var tracers = [], tracerPool = [], links = [], linkPool = [], hitFx = [], hitPool = [], tumbles = [];
     var debris = [], spray = [], sprayPool = [], sprayGeo = null, sprayMat = null, sprayAcc = 0;   // smashed props in flight; the water thrown up
     var SMASH_V = 5, WATER_K = 0.6, onWater = false, waterT = 0, wob = 0, wroll = 0;              // the smash threshold (u/s); the top speed on water as a share of TOP
@@ -188,13 +188,14 @@
       var vF = S.vx * s + S.vz * c, vL = S.vx * c - S.vz * s, sp = Math.abs(vF), thr = clamp(+inp.y || 0, -1, 1), hb = !!inp.hb, d;
       // the water: a wallow at ~60% of the speed, the tyres finding little to hold; a splash going in
       var wet = !!waterAt(S.x, S.z);
+      var ice = wet && !!host.frozen; if (ice) wet = false;                                         // frozen over (festive.js): no wallow, and next to no grip
       if (wet && !onWater && sp > 2) splashIn(sp);
       onWater = wet;
       // throttle, brake-reverse, rolling resistance, the handbrake
       if (thr > 0.05) { if (vF < -0.5) vF += BRAKE * thr * h; else vF = Math.min(TOP, vF + ACC * thr * h * (1 - 0.3 * Math.max(0, vF) / TOP)); }
       else if (thr < -0.05) { if (vF > 0.5) vF -= BRAKE * -thr * h; else vF = Math.max(-REV, vF + ACC * 0.7 * thr * h); }
       else { d = ROLL * h; if (Math.abs(vF) <= d) vF = 0; else vF -= (vF > 0 ? d : -d); }
-      if (hb) { d = 22 * h; if (Math.abs(vF) <= d) vF = 0; else vF -= (vF > 0 ? d : -d); }
+      if (hb) { d = (ice ? 5 : 22) * h; if (Math.abs(vF) <= d) vF = 0; else vF -= (vF > 0 ? d : -d); }
       if (wet) {                                                     // the drag of the water, and a hard ceiling at WATER_K of the top speed
         vF *= Math.max(0, 1 - 0.9 * h);
         d = (vF >= 0 ? TOP : REV) * WATER_K;
@@ -206,7 +207,7 @@
       var yawRate = sp > 0.05 ? -vF / WB * Math.tan(S.steer) : 0;   // right (+) swings the nose right going forward; backing up, right swings the tail right (Duncan's call)
       // lateral grip: the tyres pull the slip in, less when sliding hard or on the handbrake
       var grip = hb ? 2.0 : (sp > 13 && Math.abs(S.steer) > 0.1 ? 4.5 : 9);
-      if (wet) grip = Math.min(grip, 3);
+      if (wet) grip = Math.min(grip, 3); if (ice) grip = 0.9;
       vL *= Math.max(0, 1 - grip * h);
       S.vx = vF * s + vL * c; S.vz = vF * c - vL * s;
       // the turn: a corner swung into a wall stays put
@@ -434,7 +435,7 @@
           for (i = 0; i < n; i++) stepDrive(h, inp);
           S.thr = clamp(+inp.y || 0, -1, 1);
           propSweep();
-        } else { S.vx = S.vz = S.vF = 0; S.steer *= Math.max(0, 1 - dt * 6); S.yawRate = 0; S.thr = 0; onWater = !!waterAt(S.x, S.z); }
+        } else { S.vx = S.vz = S.vF = 0; S.steer *= Math.max(0, 1 - dt * 6); S.yawRate = 0; S.thr = 0; onWater = !host.frozen && !!waterAt(S.x, S.z); }
         // the wallow: lower in the water, rocking with the way on
         waterT += dt * (1 + Math.abs(S.vF) * 0.08);
         wob += ((onWater ? -0.16 + Math.sin(waterT * 4.5) * 0.05 : 0) - wob) * Math.min(1, dt * 4);
@@ -500,7 +501,7 @@
       var s = Math.sin(S.yaw), c = Math.cos(S.yaw), out = null, k, lx, lz, x, z;
       for (k = 0; k < 4 && !out; k++) {                      // beside the driver's door, else the other side, else behind, else in front
         lx = [-2.3, 2.3, 0, 0][k]; lz = [0.3, 0.3, -3.6, 3.6][k]; x = S.x + lx * c + lz * s; z = S.z - lx * s + lz * c;
-        if (!host.collide(x, z, 0.55)) out = { x: x, z: z };
+        if (!host.collide(x, z, 0.55, !!host.frozen)) out = { x: x, z: z };
       }
       if (!out) { try { out = host.safeSpot(S.x - 2.3 * c, S.z + 2.3 * s); } catch (e) { out = { x: S.x - 2.3 * c, z: S.z + 2.3 * s }; } }
       setCollider(true); apply();

@@ -8,7 +8,7 @@
 //   await b.shot('/abs/path/out.png');        // then Read the PNG to look at it
 //   console.log(b.errors); await b.close();
 // SwiftShader WebGL is slow (5-10 fps). Game dt is capped at 0.05 s per frame, so game time runs
-// slower than wall time; use ?timescale=N (1..20) to speed the simulation up in tests.
+// slower than wall time (QUEST_GPU=1 renders on the real GPU instead, far faster); use ?timescale=N (1..20) to speed the simulation up in tests.
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -16,7 +16,7 @@ const SP = '/Users/dpalmer/Repositories/astheeggeggs.github.io/.dev/tmp';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const VK = { Space: 32, Enter: 13, Escape: 27, ShiftLeft: 16, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 export async function launch({ port, profile, width = 1280, height = 900 }) {
-  const chrome = spawn(CH, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars',
+  const chrome = spawn(CH, ['--headless=new', ...(process.env.QUEST_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--hide-scrollbars',
     '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--window-size=${width},${height}`, `--remote-debugging-port=${port}`,
     `--user-data-dir=${SP}/chrome-${profile}`, 'about:blank'], { stdio: 'ignore' });
   let wsUrl = null;
