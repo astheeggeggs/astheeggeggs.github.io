@@ -561,14 +561,27 @@
     }
   } catch (e) { hats = null; hatLift = 0; }
   var hatAt = new THREE.Vector3();
-  // CHRISTMAS (festive.js, optional): 24 Dec to 1 Jan in the visitor's own calendar (?festive=1 / 0 forces it) the town is
+  // NEW YEAR'S DAY (newyear.js, optional): from 06:00 on 1 Jan to midnight by the visitor's clock (?newyear=1 / 0 forces it) the
+  // page opens on GRANT THEFT AUTHOR, a level of its own with its own title, renderer and copy of three.js; nyStart (by the
+  // title sequence) hands it the start overlay and gets back either the usual title or begin(). While it has the screen
+  // (ny.active) this file neither moves nor draws the town, which is the usual one at dusk: sunset colours, a low sun (SUNAT, the
+  // sun's place relative to the man), palms and a banner. Any other day, no module, or a throw: ny stays null and nothing is touched.
+  var ny = null, SUNAT = [40, 60, 20];
+  try {
+    ny = window.QuestNewYear ? window.QuestNewYear({ THREE: THREE, root: root, renderer: renderer, audio: audio, kit: fpKit, music: music, musicWanted: function () { return musicWanted; }, musicBtn: root.querySelector('[data-music]'),
+      hearts: function () { return MAX_HITS; }, skin: function () { try { return hats && hats.skin() || 'palmer'; } catch (e) { return 'palmer'; } } }) : null;
+    if (!ny || !ny.on) ny = null;
+    else ny.dusk({ scene: scene, places: PLACES, colliders: colliders, collide: collide, mx: mx, npcs: NPCS, lake: lakeMat, clouds: cloudMat, ground: groundMat, fading: fading, hemi: hemi, sun: sun, day: DAY, sunAt: SUNAT,
+      camera: camera, player: player, view: view, placeAt: placeAt, baddies: BADDIES, cloudGroups: clouds, winMats: winMats, lampMat: lampMat, markers: markers, props: PROPS, fountain: fountain, dusk: DUSK });
+  } catch (e) { ny = null; }
+  // CHRISTMAS (festive.js, optional): 24 Dec to 05:59 on 1 Jan in the visitor's own calendar (?festive=1 / 0 forces it) the town is
   // under snow and everybody dresses for it. F throws a snowball instead of rebutting, whatever skin he has earned: at a
   // reviewer in front of him, or just ahead. A hit is the same rebut() underneath, then b.ko holds the man for the length of
   // the pratfall. The plain man gets a jumper (and a hat, if he is bareheaded); santa.js is the boss of both loops. Outside
   // those days, no module, or a throw: fest stays null and nothing is touched.
   var fest = null, FEST_LINES = ['SNOWBALLED!', 'YIPPEE-KI-YAY, REVIEWER', 'YOUR COMMENTS HAVE BEEN PUT ON ICE', 'I AM TOO OLD FOR THIS REVISION', 'NOW I HAVE A RESPONSE LETTER. HO HO HO', 'COMMENTS, ACTUALLY',
     'KEEP THE TRACKED CHANGES, YOU FILTHY REVIEWER', 'NEVER FEED A REVIEWER AFTER MIDNIGHT', 'A COLD RECEPTION FOR THE REVIEWER', 'REVISE HARD', 'REVISE HARDER', 'REVISE HARD WITH A VENGEANCE', 'THE NIGHTMARE BEFORE SUBMISSION', 'LETHAL REBUTTAL', 'IT IS A WONDERFUL LIMITATION', 'RESPONSE TO REVIEWERS THROWN'];
-  try { fest = window.QuestFestive ? window.QuestFestive({ THREE: THREE, scene: scene, audio: audio, view: view, showToast: showToast, musicWanted: function () { return musicWanted; }, blip: function () { blip(880, 0.08); }, height: function () { return renderer.domElement.height; } }) : null; if (!fest || !fest.on) fest = null; } catch (e) { fest = null; }
+  if (!ny) try { fest = window.QuestFestive ? window.QuestFestive({ THREE: THREE, scene: scene, audio: audio, view: view, showToast: showToast, musicWanted: function () { return musicWanted; }, blip: function () { blip(880, 0.08); }, height: function () { return renderer.domElement.height; } }) : null; if (!fest || !fest.on) fest = null; } catch (e) { fest = null; }
   if (fest) try {
     var fxSkin = 'palmer'; if (hats) try { fxSkin = hats.skin() || 'palmer'; } catch (e) { fxSkin = 'palmer'; }
     if (fxSkin === 'palmer' && fest.dress(player, { hat: !MQ && CLEARS === 0 })) { var fxPal = fest.palette(); armMats.forEach(function (a) { var c = fxPal[a[1]]; if (typeof c === 'number') { a[0].color.setHex(c); if (a[0].emissive) a[0].emissive.setHex(c); } }); }
@@ -580,7 +593,7 @@
   // rebutting them (the same rebut underneath: rebut(), then hween holds him in b.ko for the show). An earned skin wins
   // and keeps the ordinary rebut. Outside those days, no module, or a throw: hween stays null and nothing is touched.
   var hween = null, hwTrap = false;
-  if (!fest) try { hween = window.QuestHalloween ? window.QuestHalloween({ THREE: THREE, scene: scene, sfx: sfx }) : null; if (!hween || !hween.on) hween = null; } catch (e) { hween = null; }
+  if (!fest && !ny) try { hween = window.QuestHalloween ? window.QuestHalloween({ THREE: THREE, scene: scene, sfx: sfx }) : null; if (!hween || !hween.on) hween = null; } catch (e) { hween = null; }
   if (hween) try {
     var hwSkin = 'palmer'; if (hats) try { hwSkin = hats.skin() || 'palmer'; } catch (e) { hwSkin = 'palmer'; }
     if (hwSkin === 'palmer') hwTrap = !!hween.dress(player);
@@ -624,6 +637,7 @@
     var m = rig({ suit: n.color, hair: 0x2b303c, glasses: false, tie: n.tie || 0xffffff, spiky: false, satchel: false });
     m.position.set(n.x, 0, n.z); m.rotation.y = rnd() * 6.28; m.scale.set(0.85, 0.85, 0.85); scene.add(m);
     if (fest) try { fest.npc(m, i); } catch (e) {}
+    if (ny) ny.npc(m, i);
     n.mesh = m; colliders.push({ x: n.x, z: n.z, r: 0.8, h: 2.8 });
   });
 
@@ -633,6 +647,7 @@
     var badge = labelSprite('REVIEWER ' + (i + 1), '#b91c1c', '#fff'); badge.scale.set(2.2, 0.42, 1); badge.position.y = 3.3; m.add(badge);
     if (hween) try { hween.reviewer(m, i); } catch (e) {}
     if (fest) try { fest.reviewer(m, i); } catch (e) {}
+    if (ny) ny.reviewer(m, i);
     b.mesh = m; b.yaw = rnd() * 6.28; b.wander = 0; b.flee = 0; b.cool = 0; b.walkT = 0; b.home = { x: b.x, z: b.z };
     // navigation state (see "reviewer navigation"): smoothed heading, plan/waypoint, approach slot, stuck detector, escape, homing
     b.head = b.yaw; b.mode = 0; b.plan = i * 0.03; b.wx = b.x; b.wz = b.z; b.chase = false; b.slot = 0; b.slotOn = false; b.fleeA = 0;
@@ -703,7 +718,7 @@
 
   var running = false, dialogOpen = false, typing = null, toastT = 0, clock = new THREE.Clock();
   var keys = {};
-  var camYaw = 0, camPitch = fest && fest.nye ? 0.26 : 0.52, camDist = 14, dragging = false, lastPX = 0, lastPY = 0, dragMoved = 0;
+  var camYaw = 0, camPitch = ny ? 0.27 : fest && fest.nye ? 0.26 : 0.52, camDist = 14, dragging = false, lastPX = 0, lastPY = 0, dragMoved = 0;
   var HEARTS = MQ ? 3 : 5;                             // three in MASTER QUEST; ?maxhits= overrides, the fountain's prize adds on top
   var CHEAT_HEARTS = 50;                               // the level select's fifty lives
   var fp = false, fpBlend = 0, fpPitch = 0, fpCue = 0, fireCool = 0, shots = [], hits = 0, MAX_HITS = parseInt((location.search.match(/[?&]maxhits=(\d+)/) || [0, HEARTS])[1], 10) || HEARTS, over = false, overT = 0;
@@ -783,6 +798,7 @@
   dlg.addEventListener('click', function (e) { if (e.target.tagName !== 'A') action(); });
   // the title sequence gets first refusal on the overlay: insert coin, skip the cinematic, then start
   function startPress() {
+    if (ny && ny.active) { ny.click(); return; }
     if (intro && intro.active) { try { if (intro.click()) return; } catch (e) { console.error(e); } }
     begin();
   }
@@ -804,7 +820,7 @@
     if (q !== '1' && !(SNAKE && ssGet('quest.mgsintro') !== '1')) return false;
     try {
       var skin = 'palmer'; if (hats) try { skin = hats.skin() || 'palmer'; } catch (e) { skin = 'palmer'; }
-      mgsi = window.QuestMGSIntro(api); mgsOn = true;
+      mgsi = window.QuestMGSIntro(ny ? Object.create(api, { renderer: { value: { render: function (s, c) { if (s !== scene || !ny.draw(s, c)) renderer.render(s, c); } } } }) : api); mgsOn = true;   // on New Year's Day the town below him has its own picture
       var ok = mgsi.play({ onDone: mgsEnd, orbit: mgsOrbit, skin: skin, hats: function (dt, st) { if (hats) try { hats.update(dt, st); } catch (e) {} } });
       if (!ok || !mgsi.active) { mgsOn = false; mgsi = null; return false; }
       start.hidden = true; blip(440, .06); ssSet('quest.mgsintro', '1');
@@ -822,11 +838,12 @@
     return { x: px + Math.sin(y) * Math.cos(camPitch) * camDist, y: 1.5 + Math.sin(camPitch) * camDist, z: pz + Math.cos(y) * Math.cos(camPitch) * camDist, lx: px, ly: 1.6 + hatLift + skyLift(), lz: pz };
   }
   function begin() {
-    if (running || mgsOn) return;
+    if (running || mgsOn || (ny && ny.active)) return;
     if (!mgsTried && mgsStart()) return;
-    running = true; start.hidden = true; el.focus(); blip(440, .06);
+    running = true; start.hidden = true; if (ny) el.focus({ preventScroll: true }); else el.focus(); blip(440, .06);
     music('quest');
     if (MQ) { graceT = MQ_GRACE; camYaw = MQ_YAW; showToast('MASTER QUEST. THE TOWN IS MIRRORED.', 3.5, ['THE REVIEWERS HAVE READ VERSION 1.', 3.5]); }
+    if (ny) graceT = Math.max(graceT, 15);                    // New Year's Day opens with fireworks: nobody is caught while he looks up
     var lvl = PARAMS.warp ? PARAMS.warp.level : '';          // a level-select warp is used up here; it wins over the query-string hooks
     ssSet('quest.warp', null);
     if (lvl === 'town') return;
@@ -1802,7 +1819,7 @@
     return Math.abs(x) > WORLD + 40 || Math.abs(z) > WORLD + 40;
   }
 
-  function skyLift() { var k = Math.min(1, camDist / 14); return fest ? fest.lift(camPitch) * k * k : 0; }    // New Year's Eve: the view tips up to where the fireworks are, unless he has dragged it down
+  function skyLift() { var k = Math.min(1, camDist / 14); return fest ? fest.lift(camPitch) * k * k : ny ? ny.lift(camPitch) * k * k : 0; }    // New Year's Eve: the view tips up to where the fireworks are, unless he has dragged it down
   // the man's own collide(): at Christmas the lake is frozen and he may walk out on it
   function footing(x, z, r) { return collide(x, z, r, !!(fest && fest.frozen())); }
 
@@ -1969,7 +1986,7 @@
       if (tmp.z > 1) prompt.hidden = true;             // behind the lens (the car behind him in the fight): the projection is a mirror, not a place
       else { prompt.style.left = (Math.max(6, Math.min(94, (tmp.x + 1) / 2 * 100))) + '%'; prompt.style.top = (Math.max(8, Math.min(90, (1 - tmp.y) / 2 * 100))) + '%'; }
     }
-    sun.position.set(player.position.x + 40, 60, player.position.z + 20); sun.target.position.copy(player.position); sun.target.updateMatrixWorld();
+    sun.position.set(player.position.x + SUNAT[0], SUNAT[1], player.position.z + SUNAT[2]); sun.target.position.copy(player.position); sun.target.updateMatrixWorld();
     // the first-person camera swoops into his head from behind: the cap goes before the lens reaches it (asked of this frame's camera)
     if (cap) { cap.base.getWorldPosition(cap.at); cap.base.visible = camera.position.distanceTo(cap.at) > 1.9; }
     // behind the chain gun the driver sits under the lens: he (and his hats) go when it is within a few units of his head
@@ -2003,7 +2020,7 @@
       if (name === 'silence') { R.stop(); return; }
       if (name === 'boss') { R.setDread(1); if (R.boss) R.boss(true); if (musicWanted && !R.playing) R.play('quest'); return; }
       if (name === 'quest' && LOOP === 2 && R.has && R.has('quest2')) name = 'quest2';          // the second loop has its own overworld score
-      if (fest && !musicWanted && R.cue && R.has && R.has(name)) R.cue(name);                    // Santa's track is not a boss layer: with the music off, remember it for when the pill is pressed
+      if ((fest || ny) && !musicWanted && R.cue && R.has && R.has(name)) R.cue(name);                    // Santa's track is not a boss layer: with the music off, remember it for when the pill is pressed
       if (name === 'space') { if (R.boss) R.boss(false); if (musicWanted) R.play('space'); return; }
       if (name === 'quest') { if (R.boss) R.boss(false); if (musicWanted) R.play('quest'); return; }
       if (name === 'cave') { if (R.boss) R.boss(false); if (musicWanted && R.play) R.play('cave'); return; }
@@ -2181,9 +2198,9 @@
      shows one PRESS START line, written here, so the game can still be entered. ---- */
   var intro = null;
   try { intro = window.QuestIntro ? window.QuestIntro(api) : null; } catch (e) { console.error(e); intro = null; }
-  if (start && !intro) start.textContent = '\u25B6 PRESS START';
-  if (intro && start) {
-    (function () {
+  function usualTitle() {
+    if (start && !intro) start.textContent = '\u25B6 PRESS START';
+    if (intro && start) {
       start.classList.add('is-intro');
       try {
         intro.start({
@@ -2201,8 +2218,25 @@
         start.textContent = '\u25B6 PRESS START';
         start.classList.remove('is-intro');
       }
-    })();
+    }
   }
+  // New Year's Day opens on newyear.js's own title instead; it comes back here for the usual one, or straight into the town
+  function nyStart() {
+    if (!ny || !start || !ny.wants(PARAMS, WARP)) return false;
+    try {
+      start.classList.add('is-intro');
+      ny.start({
+        host: start,
+        onTitle: function (select) { usualTitle(); if (select && intro && intro._setPhase) try { intro._setPhase('select'); } catch (e) {} },
+        onTown: function (line, how, then) {                 // straight from a finale, or into the fireworks: nobody should be caught before he has looked round
+          start.classList.remove('is-intro'); begin(); if (!running) return; if (how === 'played') line = '1 JANUARY. THE OFFICE IS SHUT. THE REVIEWERS ARE NOT.';
+          if (line) showToast(line, 4, MQ ? ['MASTER QUEST. THE TOWN IS MIRRORED.', 3.5] : then ? [then, 3.5] : null);
+        }
+      });
+    } catch (e) { try { ny.stop(); } catch (e2) {} start.classList.remove('is-intro'); }
+    return ny.active;
+  }
+  if (!nyStart()) usualTitle();
 
   function startEndgame() {
     if (endgame) return;
@@ -2282,11 +2316,13 @@
     var dt = Math.min(0.05, clock.getDelta()) * PARAMS.timescale;
     checkVisible();
     if ((shmup && shmup.active) || (cave && cave.active)) return;   // a 2D overlay has the screen; stop paying for WebGL
+    if (ny && ny.active && ny.frame(visible)) return;  // the New Year's level (or its title) has it: that pauses itself when it is out of sight
     if (!visible && rendered++ > 2) return;
+    if (ny) ny.sky(camera, player, dread, endgame, dt, running && !over);
     if (fest) try { fest.sky(clock.elapsedTime, camera, dread, !!(boss && boss.active && boss.night), { running: running && !over, endgame: endgame }); } catch (e) {}
     if (mgsOn) { mgsFrame(dt); return; }              // the MGS3 homage has the world (and renders it) until he lands
     if (running) update(dt); else { camYaw += dt * 0.15; update(0); }
-    renderer.render(scene, camera);
+    if (!(ny && ny.draw(scene, camera))) renderer.render(scene, camera);   // New Year's Day has a picture of its own (newyear/picture.js), if this machine is up to it
   }
   resize();
   camera.position.set(0, 8, 18);

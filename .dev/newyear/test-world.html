@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>world test</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style><body>
+<script src="three.min.js"></script><script src="world.js"></script><script src="people.js"></script>
+<script>
+/* Test page for world.js alone: ?cam=street|close|crowd|wide or ?p=x,y,z&t=x,y,z&fov=50; &people=0; &prof=1 */
+(function () {
+  function q(k, d) { var m = location.search.match(new RegExp('[?&]' + k + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : d; }
+  var r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+  var T0 = performance.now(), W = NYWorld(THREE, r, { q: q, scale: +q('scale', 1), adapt: q('adapt', '0') === '1', fast: q('fast', '0') === '1' }); W.resize(innerWidth, innerHeight); window.W = W; W.t = T0;
+  var cam = W.cams[q('cam', 'street')], P = q('p') ? q('p').split(',').map(Number) : cam.p, T = q('t') ? q('t').split(',').map(Number) : cam.t;
+  W.camera.fov = +q('fov', cam.fov); W.camera.position.set(P[0], P[1], P[2]); W.camera.lookAt(T[0], T[1], T[2]); W.camera.updateProjectionMatrix();
+  var ps = q('style'), PF = null; try { PF = ps && window.NYPeople ? NYPeople(THREE, { style: ps, env: W.env }) : null; } catch (e) { console.error(e); } var ppl = [];
+  if (PF) { var at = function (o, s) { o.group.position.set(s.x, 0, s.z); o.group.rotation.y = s.yaw; W.scene.add(o.group); ppl.push(o); }; at(PF.palmer(), W.spots.hero); W.spots.crowd.forEach(function (s, i) { at(PF.reviewer(i), s); }); W.spots.npcs.forEach(function (s, i) { at(PF.npc(i), s); }); }
+  else if (q('people', '1') === '1') {
+    var body = new THREE.CapsuleGeometry(0.24, 0.95, 6, 16), head = new THREE.SphereGeometry(0.13, 20, 16);
+    var put = function (s, c) { var g = new THREE.Group(), b = new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })), h = new THREE.Mesh(head, new THREE.MeshStandardMaterial({ color: 0xc58c6c, roughness: 0.55 }));
+      b.position.y = 0.72; h.position.y = 1.64; [b, h].forEach(function (m) { m.castShadow = m.receiveShadow = true; g.add(m); }); g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; W.scene.add(g); };
+    put(W.spots.hero, 0x2b3a67); W.spots.crowd.forEach(function (s, i) { put(s, [0x222831, 0x5b2333, 0x3d405b, 0x6b705c][i % 4]); }); W.spots.npcs.forEach(function (s) { put(s, 0x2a9d8f); });
+  }
+  window.NYINFO = function () { var i = W.info(); i.buildMs = Math.round(window.__built); return i; };
+  var t0 = performance.now(), last = t0, n = 0;
+  (function loop() { var now = performance.now(); ppl.forEach(function (o, i) { o.pose({ walk: i && i < 10 ? 1 : 0, speed: 1.4, t: (now - t0) / 1000 + i, look: 0 }); }); W.update(Math.min(0.05, (now - last) / 1000), (now - t0) / 1000); last = now; W.render(); if (++n === 3) { window.__built = now - T0; window.NYREADY = true; } requestAnimationFrame(loop); })();
+})();
+</script></body>

@@ -1,6 +1,21 @@
 # Handover — astheeggeggs.github.io (updated 2026-10-29; the 2026-10-12, 2026-10-11, 2026-10-10, 2026-10-04 and 2026-09-21 text follows below)
 
-## 2026-12-23: CHRISTMAS SKIN (committed and pushed to rebuild-with-game; live only once Duncan pushes master. Tested in headless Chrome)
+## 2026-12-24: NEW YEAR'S DAY LEVEL, "GRANT THEFT AUTHOR" (BUILT, tested in headless Chrome, played by Duncan 12-24: "This is fatastic". NOT committed)
+
+Duncan chose 12-23: box people, a short playable street, from 06:00 on 1 January. `.dev/newyear/PLAN.md` is the record (files, hooks, tests, measurements, weak points);
+interfaces in `.dev/newyear-contract.md`. Play: `http://127.0.0.1:4321/?newyear=1` (restart Jekyll after any change: it runs with `--no-watch`, because the
+watcher sat at 100% of a core for hours). Must be on master before 1 January or the Christmas skin has the whole day.
+- To commit when he says so: `assets/js/newyear.js`, `assets/js/newyear/`, `assets/newyear/`, `quest.js`, `festive.js`, `_layouts/default.html`, this file, the contract, and `.dev/newyear/` minus
+  most of its pictures (96 MB of `shots/`: ask, or leave the pictures out).
+- THE USUAL TOWN on its title opens the real town dressed as Vice-Chancellor City with fireworks (asked for and built 12-24, not yet seen by Duncan). Contract `.dev/newyear/TOWN.md`; files
+  `assets/js/newyear/{picture,dress,fireworks,shirts}.js`, loaded by the "Sunday best" block of `newyear.js`. **`dress.js` is generated**: edit `.dev/newyear/dress/`, then `python3 .dev/newyear/dress/build.py`.
+  Tests `.dev/newyear/test/town*.mjs`. 60 fps at dpr 1 and 51-60 at dpr 2 on a quiet laptop. The finale moves the whole picture's brightness -13..+25% (at most 2 swings a second), over TOWN.md's 10%; the ground stays within 9%.
+- Shared copy: `python3 .dev/bundle-site.py`, then `.dev/with-chrome.sh node .dev/bundle-site-test.mjs` and `... town`. Duncan made the artifact PUBLIC on 12-24, so ask before replacing it.
+  What is up there (1798110587-df9f) is from before the dressed town.
+- Open: with 1 to 9 games finished the hats sit on the grey jacket, not a beach shirt; nobody has heard the fireworks; no full boss fight from the dressed town.
+- Open: are the two names too close to the originals (his call); real phones, Safari, Firefox, Windows; the balance with a human.
+
+## 2026-12-23: CHRISTMAS SKIN (52d27f5, LIVE: Duncan pushed master, deployment checked. Tested in headless Chrome)
 Duncan: a festive skin "from christmas eve until new years", snow, outfits for reviewers and NPCs, snowballs instead of
 rebuts, Santa in his sleigh as the boss with reindeer to take out, then he plummets and explodes, presents erupt, then the
 usual link to the shooter. Then: festive title screen; Santa shouts "ho ho ho"; Die Hard / Lethal Weapon style puns welcome.

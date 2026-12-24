@@ -1,0 +1,1 @@
+window.NYPeople = function (T, o) { window.__p = (window.__p || 0) + 1; window.__made = 0; function mk() { window.__made++; return { group: new T.Group(), pose: function () {}, lod: function () {}, info: {} }; } return { palmer: mk, reviewer: mk, npc: mk, dispose: function () { window.__p--; } }; };

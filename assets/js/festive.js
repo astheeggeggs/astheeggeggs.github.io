@@ -1,7 +1,8 @@
-/* festive.js - Christmas Eve to New Year's Day the town is under snow. Defines window.QuestFestive(api) only; nothing
+/* festive.js - Christmas Eve to six on New Year's morning the town is under snow. Defines window.QuestFestive(api) only; nothing
    happens until the host calls it, and outside the window it hands back a kit that does nothing.
 
-   The window: 24 December to 1 January inclusive, in the visitor's own calendar (local time, any year).
+   The window: 24 December to 05:59 on 1 January, in the visitor's own calendar (local time, any year); the rest of that day is
+   newyear.js's, and ?newyear=1 beats everything here.
    ?festive=1 forces it on, ?festive=0 forces it off, ?festive=nye is New Year's Eve (test hooks). The boss of the season is
    santa.js; footprints, skating and the fireworks of the 31st are winter.js, which decorate() builds and update() and sky() run.
 
@@ -31,11 +32,12 @@
   function turn(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
   function gate() {
     var q = null;
+    if (/[?&]newyear=1(&|$)/.test(String(window.location.search || ''))) return false;
     try { var m = String(window.location.search || '').match(/[?&]festive=([^&]*)/); q = m ? m[1] : null; } catch (e) { q = null; }
     if (q === '1' || q === 'nye') return true;
     if (q === '0') return false;
     var d = new Date(), mo = d.getMonth(), dd = d.getDate();
-    return (mo === 11 && dd >= 24) || (mo === 0 && dd === 1);
+    return (mo === 11 && dd >= 24) || (mo === 0 && dd === 1 && d.getHours() < 6);
   }
 
   window.QuestFestive = function (api) {

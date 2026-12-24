@@ -1,0 +1,10 @@
+// memory of three entries, and how soon a reviewer gets at somebody who stands still in the town: usual, day of, and after the level
+import { open } from './lib.mjs'; const b = await open({ width: 1280, height: 720 });
+const heap = async () => { await b.send('HeapProfiler.enable'); for (let i = 0; i < 3; i++) { await b.send('HeapProfiler.collectGarbage'); await b.sleep(150); } return (await b.send('Runtime.getHeapUsage')).usedSize / 1e6; };
+const hud = () => b.ev(`document.querySelector('#quest .q-hud .q-pill').textContent.replace(/\\s+/g,' ')`);
+try { await b.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+ // the usual game, day off: when is a man who stands still first caught?
+ for (const q of ['newyear=0&festive=0', 'newyear=1&nystage=town']) { await b.page(q); await b.startGame(); const a = Date.now(); let t = 'not in 8 s'; while (Date.now() - a < 8000) { if (/REVISIONS [1-9]/.test(await hud())) { t = ((Date.now() - a) / 1000).toFixed(1) + ' s'; break; } await b.sleep(100); } console.log(q, 'first caught:', t); }
+ await b.page('newyear=1'); await b.waitFor(`__q.ny.phase==='title'`, 10000, 100); console.log('title', (await heap()).toFixed(1));
+ for (let k = 0; k < 3; k++) { if (k) { await b.ev(`(function(){var n=__q.ny,h=document.querySelector('#quest .q-start');h.hidden=false;n.start({host:h,onTown:function(){h.hidden=true},onTitle:function(){h.hidden=true}});return 1})()`); await b.sleep(500); } await b.tap('Enter'); await b.waitFor(`__q.ny.phase==='play'`, 30000, 100); await b.sleep(1200); const inn = await heap(); await b.tap('Escape'); await b.sleep(1500); console.log('entry', k + 1, 'inside', inn.toFixed(1), 'after leaving', (await heap()).toFixed(1), 'MB'); if (!k) { const a = Date.now() - 1500; let t = 'not in 12 s'; while (Date.now() - a < 12000) { if (/REVISIONS [1-9]/.test(await hud())) { t = ((Date.now() - a) / 1000).toFixed(1) + ' s'; break; } await b.sleep(100); } console.log('after the level, standing still, first caught:', t); } }
+ console.log('errors', b.real()); } catch (e) { console.log(e.message); } finally { await b.done(); }

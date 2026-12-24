@@ -1,0 +1,5 @@
+window.NYStreet = function (ctx) { var S = { steps: [], active: false, t: 0, n: 0, sizes: [], ctx: ctx }, d; function key(e) { if (e.code === 'KeyG') ctx.onDone({}); if (e.code === 'Escape') ctx.onSkip(); }
+  ['Finding an author', 'Inviting reviewer 1 of 9', 'Waking the postdoc'].forEach(function (l, i) { S.steps.push([l, function () { ctx.people.reviewer(i); }]); });
+  S.start = function () { S.active = true; window.addEventListener('keydown', key); d = document.createElement('div'); d.textContent = 'STUB STREET'; d.style.cssText = 'position:absolute;left:10px;top:10px;color:#fff'; ctx.host.appendChild(d); };
+  S.update = function (dt) { if (window.__boom) throw new Error('boom'); S.t += dt; S.n++; if (window.__slow) { var t = performance.now(); while (performance.now() - t < window.__slow); } ctx.world.update(dt); }; S.render = function () { ctx.world.render(); }; S.resize = function (w, h) { ctx.world.resize(w, h); S.sizes.push([w, h]); };
+  S.stop = function () { S.active = false; window.removeEventListener('keydown', key); window.__stopped = (window.__stopped || 0) + 1; }; window.__s = S; return S; };

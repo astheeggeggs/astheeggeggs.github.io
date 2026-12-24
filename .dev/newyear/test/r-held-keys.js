@@ -1,0 +1,8 @@
+(function(){var out=[],K=function(t,c,r){window.dispatchEvent(new KeyboardEvent(t,{code:c,key:c,repeat:!!r,bubbles:true,cancelable:true}))};
+ function hold(g,sec){var d=g.debug,x=d.P.x,z=d.P.z,s=d.D.s;for(var i=0;i<sec*30;i++){K('keydown','KeyW',true);g.update(1/30)}return 'moved '+Math.hypot(d.P.x-x,d.P.z-z).toFixed(1)+' m on foot, '+(d.D.s-s)+' m by car, mode '+d.mode}
+ var g=mk({});g.start('');for(var i=0;i<45;i++)g.update(1/30);out.push('mode '+g.debug.mode);K('keydown','KeyW');out.push('W pressed 1.5 s into the opening and HELD 3 s: '+hold(g,3));K('keyup','KeyW');K('keydown','KeyW');out.push('CONTROL let go and pressed again, 3 s: '+hold(g,3));K('keyup','KeyW');
+ g.debug.die();for(i=0;i<90;i++)g.update(1/30);K('keydown','KeyW');out.push('W pressed on DESK REJECTED and held 3 s: '+hold(g,3));K('keyup','KeyW');g.stop();
+ g=mk({});g.start('drive');K('keydown','KeyW');out.push('drive '+hold(g,3));K('keyup','KeyW');g.debug.die();for(i=0;i<90;i++)g.update(1/30);K('keydown','KeyW');out.push('drive retry, W held 3 s: '+hold(g,3));K('keyup','KeyW');K('keydown','KeyW');out.push('CONTROL pressed again: '+hold(g,3));K('keyup','KeyW');g.stop();
+ // die in the drive while the car runs on: anything odd? and spawn safety after a retry in b
+ var hit=[];for(var j=0;j<30;j++){g=mk({});g.start('b');g.debug.die();for(i=0;i<90;i++)g.update(1/30);K('keydown','KeyG');var h=g.debug.P.hearts,t=0;while(t<30&&g.debug.P.hearts===h){g.update(1/30);t+=1/30}hit.push(+t.toFixed(1));g.stop()}out.push('idle after a retry in b, seconds to the first hit: '+hit.sort(function(a,b){return a-b}).join(' '));
+ out.push('listeners left '+ls.length+' overlays '+HOST.kids.length);return out.join('\n')})()

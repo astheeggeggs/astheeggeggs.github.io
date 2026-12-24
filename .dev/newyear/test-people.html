@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>people test</title><style>html,body{margin:0;background:#000;overflow:hidden}</style>
+<!-- people.js on a bare stage: ?style=real|box &view=lineup|palmer|face|back|side|hands|rev|npc &i=0..8 &walk=phase &light=dusk|soft -->
+<body><script src="three.min.js"></script><script src="people.js"></script><script>
+(function () {
+  var q = new URLSearchParams(location.search), style = q.get('style') || 'real', view = q.get('view') || 'lineup', I = +(q.get('i') || 0), soft = q.get('light') === 'soft';
+  var R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); document.body.appendChild(R.domElement);
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  var S = new THREE.Scene();
+  function sky(amb) { var c = document.createElement('canvas'); c.width = 512; c.height = 256; var x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); [[0, '#1d2350'], [.25, '#4a3a7a'], [.4, '#b0588a'], [.48, '#ff9a62'], [.505, '#ffc890'], [.51, '#3a3040'], [1, '#17151f']].forEach(function (s) { g.addColorStop(s[0], s[1]); }); x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+    for (var i = 0; i < 14; i++) { x.fillStyle = ['#ffd9a0', '#ff6ab0', '#6af0ff', '#ffb060'][i % 4]; x.fillRect(20 + i * 37, 110 + (i * 13) % 14, 8, 10); }
+    var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; }
+  var bg = sky(), es = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ map: bg, side: THREE.BackSide })); es.add(dome);
+  var sunB = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(60, 30, 12) })); sunB.position.set(-28, 7, 28); es.add(sunB);
+  var pm = new THREE.PMREMGenerator(R), env = pm.fromScene(es, 0.01).texture; S.environment = env; S.background = new THREE.Color(0x4a3c5c); S.fog = new THREE.Fog(0x4a3c5c, 8, 30);
+  var sun = new THREE.DirectionalLight(soft ? 0xffe8d8 : 0xffb47a, soft ? 2.2 : 3.6); sun.position.set(-4, soft ? 5 : 2.6, 5); if (q.get('back')) sun.position.set(-4, 2, -5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); var sc = sun.shadow.camera; sc.left = -5; sc.right = 5; sc.top = 3; sc.bottom = -3; sc.near = 0.1; sc.far = 20; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; S.add(sun);
+  if (/face|neck|palmer|rev|hands|side|back|npc/.test(view)) { sc.left = -1.4; sc.right = 1.4; sc.top = 1.6; sc.bottom = -1.4; }
+  var rim = new THREE.DirectionalLight(0xff5aa8, 1.1); rim.position.set(4, 2.4, -4); S.add(rim); S.add(new THREE.HemisphereLight(0x7a86c8, 0x40303a, 0.55));
+  var gr = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: 0.42 })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; S.add(gr);
+  var t0 = performance.now(), P = NYPeople(THREE, { style: style, env: env }), L = [], C = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 60); C.layers.enable(1);
+  function add(c, x, z, r) { c.group.position.set(x, 0, z || 0); c.group.rotation.y = r || 0; S.add(c.group); L.push(c); return c; }
+  if (view === 'lineup') { add(P.palmer(), 0, 0.5); for (var i = 0; i < 9; i++) add(P.reviewer(i), (i < 5 ? -3.6 + i * 0.72 : 0.72 + (i - 5) * 0.72), 0); add(P.npc(0), 3.6, 0); add(P.npc(1), 4.3, 0); C.position.set(0.3, 1.35, 9.2); C.lookAt(0.3, 0.95, 0); C.fov = 28; }
+  else { var c = add(/rev/.test(view) ? P.reviewer(I) : /npc/.test(view) ? P.npc(I) : P.palmer(), 0, 0); if (q.get('ry')) c.group.rotation.y = +q.get('ry');
+    var V = { face: [[0.28, 1.70, 1.15], [0, 1.665, 0], 20], revface: [[-0.25, 1.70, 1.15], [0, 1.66, 0], 21], palmer: [[0.7, 1.35, 4.4], [0, 0.93, 0], 26], rev: [[0.7, 1.35, 4.4], [0, 0.93, 0], 26], npc: [[0.7, 1.35, 4.4], [0, 0.93, 0], 26], npcface: [[-0.25, 1.70, 1.15], [0, 1.66, 0], 21], back: [[-0.9, 1.5, -4.2], [0, 0.95, 0], 26], side: [[1.15, 1.72, 0.25], [0, 1.66, 0.0], 20], neck: [[0.25, 1.62, 0.95], [0, 1.46, 0], 20], hands: [[0.5, 1.0, 1.3], [0.22, 0.88, 0], 20], bust: [[0.35, 1.6, 1.9], [0, 1.42, 0], 24], revbust: [[0.35, 1.6, 1.9], [0, 1.42, 0], 24] }[view]; C.position.fromArray(V[0]); C.lookAt(V[1][0], V[1][1], V[1][2]); C.fov = V[2]; }
+  C.updateProjectionMatrix(); var T = performance.now() - t0, k = 0;
+  function frame(n) { var t = n / 1000; L.forEach(function (c, i) { c.pose({ walk: q.get('walk') ? +q.get('walk') + i * 1.3 : 0, speed: q.get('walk') ? 1 : 0, t: q.get('walk') ? 1 : t }); }); R.render(S, C); if (++k === 3) window.NYREADY = true; requestAnimationFrame(frame); }
+  window.NYL = L; window.NYINFO = function () { return { build_ms: Math.round(T), calls: R.info.render.calls, tris: R.info.render.triangles }; }; requestAnimationFrame(frame);
+})();
+</script>

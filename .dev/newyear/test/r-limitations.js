@@ -1,0 +1,3 @@
+(function(){var out=[];
+ function lim(tag,o,n){var R=[];for(var i=0;i<(n||1);i++){DONE=null;var g=mk({});g.start('drive');var d=g.debug,laps=[],l0=0,tl=0,h=[];var oo=Object.assign({max:400,see:function(d,t){if(d.D.lap!==l0){laps.push((t-tl).toFixed(0));tl=t;l0=d.D.lap;h.push(d.P.hearts)}}},o);var r=BOT.play(g,oo);R.push('t'+r.t.toFixed(0)+' crashes '+r.st.crashes+' limits '+r.st.limits+' deaths '+r.st.deaths+' laps '+laps.join('/')+' hearts '+h.join('/')+'>'+d.P.hearts+(DONE?'':' NOT DONE'));if(g.active)g.stop()}out.push(tag+': '+R.join(' | '))}
+ lim('W only',{wonly:1,react:.1});lim('good',{react:.1},3);lim('average',{react:.22},4);lim('slow',{react:.33},4);lim('clumsy',{react:.33,clumsy:1},4);return out.join('\n')})()

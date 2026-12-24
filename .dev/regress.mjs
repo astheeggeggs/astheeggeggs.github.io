@@ -15,8 +15,9 @@ await b.startGame(); await run(3000);
 check(await b.ev(`${q('.q-cross')}.hidden && ${q('.q-hits')}.hidden`), 'A2 dread 0.95: still third person (no crosshair, no hearts)');
 // ?endgame=1: straight into the fight, in first person, behind the boss's dossier card
 await b.goto('http://127.0.0.1:4321/?endgame=1&timescale=3');
-await b.startGame(); await run(2500);
-check(await b.ev(`!!document.querySelector('#quest .qb-card, #quest .qm-card, #quest .qs-card')`), 'B the boss card is up');
+await b.startGame();
+let card = false; for (let i = 0; i < 16 && !card; i++) { card = await b.ev(`!!document.querySelector('#quest .qb-card, #quest .qm-card, #quest .qs-card')`); if (!card) await run(200); }      // looked for from the start: at three times the speed it closes by itself after a few seconds
+check(card, 'B the boss card is up');
 check(/♥/.test(await b.ev(`${q('[data-hud=hits]')}.textContent`)) && !(await b.ev(`${q('.q-hits')}.hidden`)), 'B first person (hearts shown)', await b.ev(`${q('[data-hud=hits]')}.textContent`));
 check(await b.ev(`${q('.q-cross')}.hidden`), 'B no crosshair behind the card (the swoop waits for it)');
 await b.keyDown('KeyF'); await run(2500); await b.keyUp('KeyF');

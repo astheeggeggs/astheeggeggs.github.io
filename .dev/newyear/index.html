@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Grant Theft Author (prototype)</title>
+<!-- New Year's Day prototype. ?people=box|real &cam=street|close|crowd|wide|title &hud=0|1 &move=1 &hq=1. Default holds 30 fps; hq=1 is 2x MSAA. Open from file://, nothing is downloaded. See main.js -->
+<style>html,body{margin:0;height:100%;background:#120a18;overflow:hidden}canvas{display:block;position:absolute;left:0;top:0}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#120a18;color:#f3e6d6;font:500 15px "Avenir Next","Gill Sans",sans-serif;letter-spacing:.04em;transition:opacity .6s}
+#load i{display:block;width:220px;height:2px;background:#3a2740}#load i b{display:block;height:2px;width:0;background:#e8433f}</style>
+<body><div id="load"><span id="msg">Building the city</span><i><b id="bar"></b></i></div>
+<script src="three.min.js"></script><script src="world.js"></script><script src="people.js"></script><script src="main.js"></script></body>

@@ -1,0 +1,8 @@
+(function(){var out=[];
+ function run(name,f,god,max){DONE=null;var g=mk({god:god});g.start('drive');var d=g.debug,t=0,last=0,lastT=0,worst=0,wh='',retr=0;max=max||400;while(t<max&&g.active){if(d.mode==='drive')f(d,t);else{BOT.none();if((d.mode==='dead'||d.mode==='end')&&d.modeT>3.5)BOT.tap('KeyG')}g.update(1/30);t+=1/30;var p=d.D.lap*1000+d.D.best;if(p!==last){last=p;lastT=t}else if(t-lastT>worst&&d.mode==='drive'){worst=t-lastT;wh='lap'+d.D.lap+' s'+d.D.s+' x'+d.D.x.toFixed(1)+' z'+d.D.z.toFixed(1)}}BOT.none();var s=d.st;out.push(name+': '+(DONE?'finished':'NOT FINISHED lap '+d.D.lap+' s '+d.D.s+' x '+d.D.x.toFixed(1)+' z '+d.D.z.toFixed(1)+' '+d.mode)+' '+t.toFixed(0)+' s, rescues '+s.rescues+' crashes '+s.crashes+' deaths '+s.deaths+' longest without progress '+worst.toFixed(1)+' '+wh+' cam '+isFinite(d.CS.x+d.CS.z));if(g.active)g.stop()}
+ function only(l){return function(){['KeyW','KeyA','KeyS','KeyD','Space'].forEach(function(k){BOT.key(k,l.indexOf(k)>=0)})}}
+ run('W only',only(['KeyW']));run('W+A',only(['KeyW','KeyA']));run('W+D',only(['KeyW','KeyD']));run('W+handbrake',only(['KeyW','Space']));run('S only',only(['KeyS']),0,120);run('S+A',only(['KeyS','KeyA']),0,120);run('nothing',only([]),0,60);
+ for(var j=0;j<6;j++)run('random '+j,function(d,t){if(Math.round(t*30)%10===0)['KeyW','KeyA','KeyS','KeyD','Space'].forEach(function(k,i){BOT.key(k,Math.random()<[.75,.35,.15,.35,.1][i])})});
+ for(j=0;j<4;j++)run('drives backwards then W '+j,function(d,t){var back=(t%30)<9+j*3;only(back?['KeyS',(t*2|0)%5<2?'KeyA':'x']:['KeyW'])()});
+ for(j=0;j<3;j++)run('U-turner '+j,function(d,t){var u=(t%20)<5;only(u?['KeyW','KeyA','Space']:['KeyW'])()});
+ return out.join('\n')})()
