@@ -299,6 +299,29 @@ interpolation) or clean (HotD, synthesised at ≤ 32 kHz and interpolated up).
 | `lost` | 0.42 | -10.5 | 0.09 | not measured | not measured | 0 | 1 | 0.25 / 2 |  | clean | SNAKE MODE: he is lost, or a reviewer is curious about a cardboard box, the "?": two softer notes rising (587 then 784 Hz) |
 | `ui.type` | 0.04 | -10.5 | 0.075 | 0.075 / 0.007 | -Infinity | 2 | 1 | 0.04 / 2 |  | clean | a keystroke of the dossier card typing out |
 
+## New Year's Day: `ny.*` and `nyt.*` (2026-12-25)
+
+99 more sounds on this engine and bus, added with `FPSFX.add` by two files that load only on New Year's Day. The 58 names above are untouched (every sample equal to commit 21e012a).
+`FPSFX.add(name, def)` takes the def fields of this file with `make(c)` built from `FPSFX.lib`; a name that exists is left alone (returns false). A sound added this way is made once per page, at whatever
+sample rate was asked for first, and the browser resamples it: behind a title nobody knows the rate yet, and it used to be made twice.
+What each one is for: `FPSFX.info(name).use`. The mix rules and how they are tested: `.dev/newyear/SOUND.md`. Levels are the loudest 400 ms by itself, K-weighted; the tunes sit near -14.
+
+| Where | Names | LUFS |
+|---|---|---|
+| level, `ny.` (`newyear/sounds.js`, 64) | | |
+| title, loading, opening | `press` `line` `sorry` `stamp`; loop `murmur`; `step.them` `gust` `flurry` `task` | -22 to -36, stamp -19 |
+| on foot | `step.wet` `step.pave` `jump` `land` `throwing` `ball` `swat` `thump` `fall` `getup` `notice` `pen` `tut` `ask` `sig` `pick` `chime` `hurt` `talk` `gull`; loops `palms` `surf` `fountain` `neon` | steps -28 to -30, events -20 to -28, pen and keys -34, beds -27 to -35 |
+| car | `door` `start` `radio` `shift` `burble` `handbrake` `kerb` `nudge` `cone` `box` `pass` `limit` `crash` `leap` `bonnet` `rescue` `gate` `planks`; loops `spray` `skid` `scrape`; the engine is live oscillators, no name | crash -20, knocks -21 to -27, loops -28 to -29 |
+| jump, sea, verdict | `launch` `confetti` `fall.sea` `splash` `steam` `bin` `resubmit` `page`; loops `hang` `bob` | splash -16.5, launch -18, `bob` -26 |
+| dressed town, `nyt.` (`newyear/townsounds.js`, 35) | | |
+| feet | `step.pave` `step.road` `step.grass` `step.board` `squelch` `heel` `rustle` `jump` `land` `box` | steps -27 to -29, jump and land -23 |
+| words and facts | `door` `page` `shut` `talk` `bye` `link` `toast` `fact` `facts` | fact -17.5, facts -16.5, the rest -22 to -29 |
+| reviewers | `ahem` `rebut` `off` `caught` | rebut -18, caught -19, the others -22 |
+| fountain | `dive` `glug` `climb` (and the approved `splash`) | -22 to -25 |
+| signs and air | `arrive` `zap`; loops `neon` `server` `fountain` `lake` `palms` `air` `uneasy` | loops -28 to -35 |
+
+**Playing a `ny.*` sound anywhere but through the level's desk**: pass `rate: NYSounds.rate(name)`. Most are stored at double speed to save memory and are an octave high without it. The same for `nyt.*` names in `NYTownSounds.HALF`: rate 0.5. `nyt.fact` has ten versions: 0 to 6 rise a step each in the major, 7 to 9 in the minor.
+
 ## Wiring (as shipped; old call → new)
 
 The kit is `var sfx = FPSFX.kit(api.audio())` in each boss module (lazily, or on `start()`), and quest.js's own `AC`.

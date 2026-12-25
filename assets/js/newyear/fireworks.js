@@ -9,6 +9,8 @@
    f.lift(pitch)  metres the camera looks higher; 0 once he has dragged the view down, and 0 when the night has gone bad
    f.quality(q)   0 | 1 | 2: how many sparks a shell has, and whether there is smoke
    f.off()        takes it all away
+   In the fight (st.fight) the programme rests. f.show(true) .. f.show(false): the finale over the whole city, again and again; f.from(x, z, kind): one rocket from there;
+                  f.year(s): in s seconds the year stands in the sky, and for three seconds nothing else bursts over it
    f._            for the tests: go(name) starts a passage now, burst(kind) one shell, year, stats()
 
    How it works. A spark is one instance of a ribbon a few segments long. The CPU writes its birth once (place, speed, drag, gravity, colours) and the
@@ -276,14 +278,23 @@
       play('boom' + (rnd() * 3 | 0), .26 * s, b.x, b.y, b.z, { rate: 1.12 - .22 * (s - 1) }); if (kind === 'willow') play('sizzle', .02, b.x, b.y, b.z, { at: .5, lp: 14000 });
       if (kind === 'crossette') { play('crack1', .035, b.x, b.y, b.z, { at: .8, lp: 16000 }); } if (kind === 'dragon' || kind === 'crown') play('crack0', .04, b.x, b.y, b.z, { at: kind === 'crown' ? 2.4 : 1.2, lp: 16000 });
     }
+    // f.year() has the middle of the sky to itself: what would still burn over it goes to the side of it if there is room in the picture, or stays on the ground. LONG: the ones that hang
+    var plate = null, LONG = { willow: 1, crown: 1, palm: 1, strobe: 1 }, sky = [];
+    function early(kind, t) { return t + (LONG[kind] ? 5 : 1.6) < plate.from; }
+    function beside(s) {
+      if (plate.yaw === null) return null; var wide = 17 * s / 86, m = Math.max(.01, view.half - 15 * s / 86 * .5), d = plate.half + wide + .03, a = [d, -d].map(function (q) { return (view.yaw - plate.yaw - q) / m; }).filter(function (off) { return Math.abs(off) < 1.1; }); return a.length ? a[plate.n++ % a.length] : null;
+    }
     /* one rocket: up from behind the hills with a tail of embers, then what it carries. o: { off, size, high, c, c2, up, say, clear, far } */
     function rocket(kind, o) {
       measure();
       o = o || {}; var t = clock, s = (o.size || R(.85, 1.2)) * (view.small ? .85 : 1.12), pr = pick(PAIRS), c = col(o.c || pr[0]), c2 = col(o.c2 || pr[1]), up = o.up || R(1, 1.5), say = !!SAY[kind], b, unit = 0;
       if (bad > .25 && rnd() < bad * .45) kind = 'dud', say = false;
+      if (plate && clock > plate.to + 1) plate = null;
+      if (plate && !say && t + up < plate.to && !early(kind, t + up)) { if (LONG[kind] && !o.from && early('peony', t + up)) kind = 'peony'; else { i = o.from ? null : beside(s); if (i === null) return null; if (LONG[kind]) kind = 'peony'; o = { off: i, high: o.high, far: 86 }; } }
       if (say) { var far = 88, w = SAY[kind]().w, one = w < 1.3, tall = Math.max(view.clear, .24) - .12; unit = Math.min(o.unit || (one ? 12 : 8.6), Math.tan(view.half) * .84 * far / w, Math.max(view.small ? 4.4 : one ? 7 : 5, tall * far * (one ? .62 : .55))); b = aim(o.off || 0, w * unit, { far: far, clear: true, high: .6, whole: true, v: unit }); }
       else b = aim(o.off === undefined ? R(-.85, .85) : o.off, 15 * s, { high: kind === 'palm' ? R(.35, .6) : LOW[kind] ? R(.6, .95) : o.high, far: o.far });
-      var ax = b.x + b.rx * R(-7, 7), az = b.z + b.rz * R(-7, 7), ay = 2, k = .9, g = 5, E = (1 - Math.exp(-k * up)) / k, D = up - E, vx = (b.x - ax - W.x * D) / E, vy = (b.y - ay + g / k * D) / E, vz = (b.z - az - W.z * D) / E, i;
+      if (o.from) { b.x = o.from[0] + R(-4, 4); b.z = o.from[1] + R(-4, 4); b.y = R(30, 38); } var ax = o.from ? o.from[0] : b.x + b.rx * R(-7, 7), az = o.from ? o.from[1] : b.z + b.rz * R(-7, 7), ay = 2, k = .9, g = 5, E = (1 - Math.exp(-k * up)) / k, D = up - E, vx = (b.x - ax - W.x * D) / E, vy = (b.y - ay + g / k * D) / E, vz = (b.z - az - W.z * D) / E, i;
+      b.unit = unit; sky.push({ kind: kind, t: t + up, x: b.x, y: b.y, z: b.z, w: say ? SAY[kind]().w * unit : 17 * s, h: say ? unit : 17 * s, rx: b.rx, rz: b.rz }); if (sky.length > 80) sky.shift();      // for the tests
       spark(ax, ay, az, vx, vy, vz, t, up, col('gold'), { k: k, g: g, w: kind === 'palm' ? .42 : .24, tail: kind === 'palm' ? 1 : .55, heat: 1.7, glit: .8 }); for (i = 0; i < count(5); i++) spark(ax, ay, az, vx + R(-.7, .7), vy * R(.93, .985), vz + R(-.7, .7), t, up * R(.85, 1.05), col('amber'), { k: k, g: g, w: .1, tail: .5, heat: 1, glit: 1 });
       shots++; if (rnd() < .4) play('foomp', .07, ax, 2, az); if (o.whistle || (!say && rnd() < .16)) play('whistle', .011, b.x, b.y * .6, b.z, { lp: 9000 });
       var lc = LOW[kind] ? col('gold') : say ? col('rose') : c, calm = kind === 'dud' || glow(t + up, b.x, b.y, b.z, lc, say ? unit * .1 : s, say ? .1 : .42);
@@ -293,7 +304,7 @@
     }
     /* comets in a fan from behind a building he can see, or from behind the hills */
     function fan(o) {
-      o = o || {}; var P = (ctx.places || []).filter(function (p) { var dx = p.x - view.pos.x, dz = p.z - view.pos.z, d = Math.hypot(dx, dz); return d > 20 && d < 85 && Math.abs(Math.atan2(dx * view.rx + dz * view.rz, dx * view.fx + dz * view.fz)) < view.half * .92; }), side = o.side || 0, x, z, d, base, n = o.n || 9, i, t = clock, c = col(o.c || pick(['gold', 'silver', 'pink', 'teal'])), roofY = 6;
+      if (plate && clock > plate.from - 2 && clock < plate.to) return; o = o || {}; var P = (ctx.places || []).filter(function (p) { var dx = p.x - view.pos.x, dz = p.z - view.pos.z, d = Math.hypot(dx, dz); return d > 20 && d < 85 && Math.abs(Math.atan2(dx * view.rx + dz * view.rz, dx * view.fx + dz * view.fz)) < view.half * .92; }), side = o.side || 0, x, z, d, base, n = o.n || 9, i, t = clock, c = col(o.c || pick(['gold', 'silver', 'pink', 'teal'])), roofY = 6;
       if (side) P = P.filter(function (p) { return ((p.x - view.pos.x) * view.rx + (p.z - view.pos.z) * view.rz) * side > 0; });
       if (P.length && !o.hills) { base = pick(P); x = base.x; z = base.z; d = Math.hypot(x - view.pos.x, z - view.pos.z); i = Math.hypot(base.w, base.d) / 2 + 2; x += (x - view.pos.x) / d * i; z += (z - view.pos.z) / d * i; d += i; roofY = base.h * 1.4; }
       else { d = 80; i = view.yaw - (side || R(-1, 1)) * R(.35, .7) * view.half; x = view.pos.x + Math.sin(i) * d; z = view.pos.z + Math.cos(i) * d; }
@@ -338,6 +349,21 @@
         return 22;
       }
     };
+    // the fight is won: the whole sky, round and round, beyond both edges of the view. A new burst every .36 s or so, so the picture swells and does not blink
+    PASS.city = function () {
+      var K = ['chrysanthemum', 'peony', 'willow', 'chrysanthemum', 'ring', 'peony', 'crown', 'dragon', 'chrysanthemum', 'willow', 'peony', 'crossette'], n = REDUCED ? 12 : 30, gap = REDUCED ? .95 : .34, i;
+      for (i = 0; i < 4; i++) (function (i) { on(i * .30, function () { fan({ side: i % 2 ? 1 : -1, sweep: .05, c: ['gold', 'pink', 'silver', 'teal'][i], n: 9 }); }); })(i);
+      [-.45, .45, 0].forEach(function (x, i) { on(.05 + i * .36, function () { rocket(['peony', 'chrysanthemum', 'willow'][i], { off: x, size: [1.05, 1.05, 1.35][i], up: .85, high: [.45, .55, .85][i], c: ['pink', 'gold', 'silver'][i], c2: ['gold', 'pink', 'gold'][i] }); }); });
+      for (i = 0; i < n; i++) (function (i) { var g = (i * .618034) % 1; on(1.5 + i * gap, function () { var p = pick(PAIRS); rocket(K[i % K.length], { off: (g * 2 - 1) * (i % 3 ? .9 : 1.35), size: i % 5 === 4 ? 1.4 : .95 + .2 * (i % 2), up: 1.05, high: [.25, .8, .5, .95][i % 4], far: i % 3 === 1 ? 125 : undefined, c: p[0], c2: p[1] }); }); })(i);
+      return 1.5 + n * gap;
+    };
+    var fought = false, showing = false;
+    self.show = function (yes) { if (!!yes !== showing) { cues.length = 0; nextAt = clock; plate = null; } showing = !!yes; };
+    self.year = function (s) {
+      var up = 1.1; plate = { from: clock + Math.max(up, s), to: clock + Math.max(up, s) + 3, yaw: null, half: 0, n: 0 };
+      cue(plate.from - up, function () { var b = rocket('year', { off: 0, up: up, whistle: true }); if (b && plate) { plate.yaw = b.yaw; plate.half = SAY.year().w * b.unit / b.far; } });
+    };
+    self.from = function (x, z, kind) { if (SHELL[kind || 'peony']) rocket(kind || 'peony', { from: [x, z], size: .9, up: 1.1 }); };
     var ORDER = ['quiet', 'jest', 'volley', 'lake', 'rest', 'pairs', 'jest', 'fans', 'rest', 'quiet'], step = 0, nextAt = 0, nextFinale = 1e9, passing = '', tick = 0;
     function direct(live) {
       if (clock < nextAt) return; var thin = smooth(.4, .72, tick), len;
@@ -359,7 +385,7 @@
       if (clock > deadAt + .1 && at) { at = high = 0; GEO.instanceCount = 0; }            // an empty sky: start again from the front, so that a quiet night draws little
       if (st.running && !begun) { begun = true; cues.length = 0; nextFinale = clock + 120; if (st.dread < .4) { passing = 'opening'; nextAt = clock + PASS.opening(); } }
       while (cues.length && cues[0].t <= clock) cues.shift().f();
-      direct(!!st.running && begun); flush();
+      if (st.fight) { if (!fought) { fought = true; cues.length = 0; nextAt = clock; } if (showing && clock >= nextAt) { passing = 'city'; nextAt = clock + PASS.city(); } } else direct(!!st.running && begun); flush();
       // the light: a leaky bucket, so that however many go off it breathes rather than flashes
       energy *= Math.exp(-dt * 1.5); var to = energy * energy > 1 ? 1 : energy * (.4 + .6 * energy); to = Math.min(1, to) * (1 - smooth(.55, .8, st.dread)); light.k += (to - light.k) * (1 - Math.exp(-dt / (to > light.k ? .2 : .8))); if (light.k < .002) light.k = 0;
       alight *= Math.exp(-dt * .33); i = 1 - (REDUCED ? .5 : .45) * smooth(1.5, 6.5, alight); U.uEase.value += (i - U.uEase.value) * (1 - Math.exp(-dt / (i < U.uEase.value ? .25 : 1)));      // many at once: the eye closes a little, as a camera's would, so that a finale is fuller and not brighter
@@ -377,7 +403,7 @@
     self.off = function () {
       hush(); put(0); document.removeEventListener('visibilitychange', onHide); cues.length = 0; ended = true; light.k = 0; [MESH, SMESH].forEach(function (m) { if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }); if (SU.tM.value) SU.tM.value.dispose();
     };
-    self._ = { year: YEAR, view: view, shells: Object.keys(SHELL), noise: NOISE, go: function (n) { cues.length = 0; passing = n; nextAt = clock + PASS[n]() + 1; }, burst: function (k, o) { rocket(k, o); }, hold: function (s) { cues.length = 0; nextAt = clock + s; }, stats: function () { var a = 0, i; for (i = 0; i < high; i++) if (buf[i * F + 3] <= clock && buf[i * F + 3] + buf[i * F + 7] > clock) a++; return { clock: clock, alive: a, high: high, wrapped: wrapped, passing: passing, shots: shots, year: YEAR, k: light.k, voices: ends.length, loud: loud, lift: self.lift(.34) }; } };
+    self._ = { year: YEAR, view: view, sky: sky, shells: Object.keys(SHELL), noise: NOISE, go: function (n) { cues.length = 0; passing = n; nextAt = clock + PASS[n]() + 1; }, burst: function (k, o) { rocket(k, o); }, hold: function (s) { cues.length = 0; nextAt = clock + s; }, stats: function () { var a = 0, i; for (i = 0; i < high; i++) if (buf[i * F + 3] <= clock && buf[i * F + 3] + buf[i * F + 7] > clock) a++; return { clock: clock, alive: a, high: high, wrapped: wrapped, passing: passing, shots: shots, year: YEAR, k: light.k, voices: ends.length, loud: loud, lift: self.lift(.34) }; } };
     return self;
   };
 })();

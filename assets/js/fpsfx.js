@@ -899,6 +899,7 @@
   function bufferFor(ac, d, p) {
     var sr = ac.sampleRate, C = CACHE[sr] || (CACHE[sr] = {}), B = C[p.key];
     if (B) return B;
+    if (d.guest) for (var r in CACHE) if (CACHE[r][p.key]) return CACHE[r][p.key];      // a sound from add() made at another rate, behind a title: the source node resamples it, so it is not made twice
     var t0 = clock(), data = synth(d, sr, p);
     B = ac.createBuffer(1, data.length, sr);
     if (B.copyToChannel) B.copyToChannel(data, 0); else B.getChannelData(0).set(data);
@@ -1158,6 +1159,11 @@
       var p = params(d, opts || {});
       return { data: synth(d, sampleRate || 48000, p), sampleRate: sampleRate || 48000, loop: !!d.loop, key: p.key, rate: Math.pow(2, p.frac / 12) };
     },
-    stats: function () { return { renders: STATS.renders, ms: Math.round(STATS.ms * 10) / 10, samples: STATS.samples }; }
+    stats: function () { return { renders: STATS.renders, ms: Math.round(STATS.ms * 10) / 10, samples: STATS.samples }; },
+    // other files' sounds on the same engine and bus (townsfx.js, newyear/sounds.js ..): the def fields above, make(c) built from lib. A name that exists is left alone: false
+    add: function (name, d) { if (!name || DEFS[name] || !d || typeof d.make !== 'function') return false; def(name, d); DEFS[name].guest = true; return true; },
+    lib: { TAU: TAU, clamp: clamp, env: env, perc: perc, smooth: smooth, ctl: ctl, tone: tone, fm: fm, modes: modes, white: white, brown: brown, snh: snh, crinkle: crinkle, pop: pop, pops: pops,
+      filt: filt, lp1: lp1, hp1: hp1, amp: amp, peak: peak, norm: norm, drive: drive, mixIn: mixIn, add: add, reverse: reverse, room: room, voice: voice, formant: formant, action: action,
+      squelch: squelch, ding: ding, sting: sting, brass: brass, durLen: durLen, MIX: MIX, POP: POP, DEBRIS: DEBRIS }
   };
 })();

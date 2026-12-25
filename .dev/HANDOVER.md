@@ -1,6 +1,14 @@
 # Handover — astheeggeggs.github.io (updated 2026-10-29; the 2026-10-12, 2026-10-11, 2026-10-10, 2026-10-04 and 2026-09-21 text follows below)
 
-## 2026-12-24: NEW YEAR'S DAY LEVEL, "GRANT THEFT AUTHOR" (BUILT, tested in headless Chrome, played by Duncan 12-24: "This is fatastic". NOT committed)
+## 2026-12-24: SOUND EFFECTS FOR THE NEW YEAR LEVEL AND ITS DRESSED TOWN (BUILT and tested 12-25, approved by Duncan, committed 12-25 with the boss, pushed to rebuild-with-game; live only once Duncan pushes master)
+Duncan: "can you add sound effects throughout?", then "i was more referring to the new gta stuff": nothing else changes its sound. Contract `.dev/newyear/SOUND.md`. `FPSFX.add` / `FPSFX.lib` in fpsfx.js are the hook. He listens (.wav) before it is committed. Done 12-25: 99 sounds, `.dev/newyear/test/sound.mjs` all ok. Files for him: `.dev/tmp/render/sfx-newyear/*-v2.wav`. Duncan 12-25: happy with it; the engine stays silent when the music is off. Rerun sound.mjs after the boss patches. Clear the shared `nytest` Chrome profile before game tests: facts left there make them fail.
+
+## 2026-12-24: THE NEW YEAR BOSS (committed 12-25, needs master before 1 January) AND THE 32-BIT SHOOTER (draft, uncommitted)
+Left out of the 12-25 commit on purpose: `.dev/newyear/shots/` (111 MB of pictures) and the shooter draft (`assets/js/shmup*.js`, `assets/shmup32/`, `.dev/shmup32/`). Port 4321 serves a build of exactly that set (`.dev/tmp/commit-check/site`, plain python http.server), port 4322 the shooter preview.
+- **Boss of Vice-Chancellor City** (Duncan: "boss section didnt get the gta treatment - can you update that too?"): contract `.dev/newyear/BOSS.md`, workflow wf_6ea72400-463 builds it against patches (`.dev/tmp/nyboss/patches/`); APPLIED 12-25 (18 edits; the three files from before are in `.dev/tmp/before-boss/`). Joined, checked by three reviewers and fixed 12-25 (workflow `vice-chancellor-boss-integration`; all tests pass on the final files). Also in it: `reckoning()` / `bossFit()` in quest.js, and one rule at the end of swank.css that gives the game the full height on a phone held sideways, on EVERY day. Pictures and a film in `.dev/newyear/shots/boss/`. Play: `http://127.0.0.1:4321/?newyear=1&endgame=1`. Needed before 1 January. Duncan played it 12-25: it feels right, so leave the difficulty alone.
+- **Shooter in 32 bits, a DRAFT** (Duncan: "It all feels a little '8 bit'", like Giga Wing or Gunbird 2 in detail): contract `.dev/shmup32/CONTRACT.md`, workflow wf_cd21b1ed-447. Two playable looks of stage 1, `?shmup32=a` (painted) and `?shmup32=b` (rendered); he chooses, then the rest is done in that look. BOTH DONE 12-25, pictures and films in `.dev/shmup32/shots/a|b/`; a also paints stage 2 and THE IMPACT FACTOR (PEER REVIEW is still today's), b covers stage 1 only. Waiting for Duncan to choose. Preview copy of the site: `.dev/tmp/shmup-preview/`, `python3 -m http.server 4322` in it.
+
+## 2026-12-24: NEW YEAR'S DAY LEVEL, "GRANT THEFT AUTHOR" (BUILT, tested in headless Chrome, played by Duncan 12-24: "This is fatastic". 21e012a, pushed to rebuild-with-game; live only once Duncan pushes master)
 
 Duncan chose 12-23: box people, a short playable street, from 06:00 on 1 January. `.dev/newyear/PLAN.md` is the record (files, hooks, tests, measurements, weak points);
 interfaces in `.dev/newyear-contract.md`. Play: `http://127.0.0.1:4321/?newyear=1` (restart Jekyll after any change: it runs with `--no-watch`, because the
@@ -11,7 +19,7 @@ watcher sat at 100% of a core for hours). Must be on master before 1 January or 
   `assets/js/newyear/{picture,dress,fireworks,shirts}.js`, loaded by the "Sunday best" block of `newyear.js`. **`dress.js` is generated**: edit `.dev/newyear/dress/`, then `python3 .dev/newyear/dress/build.py`.
   Tests `.dev/newyear/test/town*.mjs`. 60 fps at dpr 1 and 51-60 at dpr 2 on a quiet laptop. The finale moves the whole picture's brightness -13..+25% (at most 2 swings a second), over TOWN.md's 10%; the ground stays within 9%.
 - Shared copy: `python3 .dev/bundle-site.py`, then `.dev/with-chrome.sh node .dev/bundle-site-test.mjs` and `... town`. Duncan made the artifact PUBLIC on 12-24, so ask before replacing it.
-  What is up there (1798110587-df9f) is from before the dressed town.
+  Replaced with his OK on 12-25: it has the boss, the sounds and the fixes, not the shooter draft. Bundle built from the commit: `python3 .dev/bundle-site.py .dev/tmp/commit-check/site .dev/tmp/final-bundle`; all three modes of the test pass.
 - Open: with 1 to 9 games finished the hats sit on the grey jacket, not a beach shirt; nobody has heard the fireworks; no full boss fight from the dressed town.
 - Open: are the two names too close to the originals (his call); real phones, Safari, Firefox, Windows; the balance with a human.
 

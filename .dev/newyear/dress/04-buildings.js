@@ -11,9 +11,9 @@
       mLet.onBeforeCompile = function (s) { mTube.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\nfloat m_=max(sampledDiffuseColor.r,max(sampledDiffuseColor.g,sampledDiffuseColor.b));gl_FragColor=vec4(outgoingLight,vMapUv.y<' + BV.toFixed(3) + '?1.:vMapUv.x<.0078&&vMapUv.y>.9922?0.:smoothstep(.25,.7,m_)*.92);'); };
       mLet.customProgramCacheKey = function () { return 'nydl' + (this.defines && this.defines.NYCUT ? 'c' : ''); };
       // windows: a ray-cast room behind each pane, a party in the shops, the evening in the glass
-      mGlass = keep(new T.ShaderMaterial({ fog: true, uniforms: Object.assign({ nySky: uSky, nyNoise: uNoise, uDread: uDread, uT: uT, uMan: uMan, uCutR: uCutR }, T.UniformsUtils.clone(T.UniformsLib.fog)),
+      mGlass = keep(new T.ShaderMaterial({ fog: true, uniforms: Object.assign({ nySky: uSky, nyNoise: uNoise, uDread: uDread, uNight: uNight, uT: uT, uMan: uMan, uCutR: uCutR }, T.UniformsUtils.clone(T.UniformsLib.fog)),
         vertexShader: CUTV + '#include <fog_pars_vertex>\nattribute vec4 aRoom;varying vec4 vR;varying vec2 vU;varying vec3 vN,vP;void main(){vR=aRoom;vU=uv;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n' + CUTV2 + '}',
-        fragmentShader: NOISE + SKYFN + CUTF + '#include <fog_pars_fragment>\nuniform sampler2D nySky,nyNoise;uniform float uDread,uT;varying vec4 vR;varying vec2 vU;varying vec3 vN,vP;\n' + GLASS }));
+        fragmentShader: NOISE + SKYFN + CUTF + '#include <fog_pars_fragment>\nuniform sampler2D nySky,nyNoise;uniform float uDread,uNight,uT;varying vec4 vR;varying vec2 vU;varying vec3 vN,vP;\n' + GLASS }));
     }
     function cutOf(m) {
       var c; if (m.userData.lit) c = lit.apply(null, m.userData.lit); else if (m.isShaderMaterial) c = keep(new T.ShaderMaterial({ fog: m.fog, uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader }));

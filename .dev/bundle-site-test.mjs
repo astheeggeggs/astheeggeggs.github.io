@@ -1,29 +1,40 @@
-// Serves .dev/tmp/artifact-site under claude.ai's kind of rules and tries it. .dev/with-chrome.sh node .dev/bundle-site-test.mjs
-import http from 'node:http'; import { readFileSync, existsSync, statSync } from 'node:fs'; import { launch } from './cdp-lib.mjs';
-const D = new URL('./tmp/artifact-site/', import.meta.url).pathname, O = new URL('./tmp/artifact-test/', import.meta.url).pathname, PORT = 4391;
+// Serves .dev/tmp/artifact-site under claude.ai's kind of rules and tries it. QUEST_GPU=1 .dev/with-chrome.sh node .dev/bundle-site-test.mjs [town | boss] [bundle=DIR] [out=DIR]
+//   nothing: the title, the level, the pages, the seasons, a phone. town: THE USUAL TOWN on the title, then, on a fresh page, on into the Vice-Chancellor's fight. boss: only that
+// The bundle has no query string: its head writes window.__qs, and to get to the fight this test adds &nystage=town&endgame=1&god=1 to what is written there. Exit 1 if one of the "ok" lines fails
+import http from 'node:http'; import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs'; import { launch } from './cdp-lib.mjs';
+import { resolve } from 'node:path'; const A = Object.fromEntries(process.argv.slice(2).filter(a => a.includes('=')).map(a => a.split('='))), mode = process.argv.slice(2).find(a => !a.includes('=')) || '';
+const D = A.bundle ? resolve(A.bundle) + '/' : new URL('./tmp/artifact-site/', import.meta.url).pathname, O = A.out ? resolve(A.out) + '/' : new URL('./tmp/artifact-test/', import.meta.url).pathname, PORT = 4391; mkdirSync(O, { recursive: true });
+let bad = 0; const ok = (n, v, d = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, d); return v; };
 const CSP = "sandbox allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock; default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src blob:";
 const T = { html: 'text/html', js: 'application/javascript', css: 'text/css', jpg: 'image/jpeg', webp: 'image/webp' }, miss = [];
-const srv = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') p = '/index.html'; const f = D + p.slice(1); if (p.includes('..') || !existsSync(f) || !statSync(f).isFile()) { miss.push(p); r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[p.split('.').pop()] || 'text/plain', 'Content-Security-Policy': CSP }); r.end(readFileSync(f)); }).listen(PORT, '127.0.0.1');
-const b = await launch({ port: 9831, profile: 'artifact', width: 1280, height: 900 }), U = `http://127.0.0.1:${PORT}/`;
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') p = '/index.html'; const f = D + p.slice(1); if (p.includes('..') || !existsSync(f) || !statSync(f).isFile()) { if (p !== '/favicon.ico') miss.push(p); r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[p.split('.').pop()] || 'text/plain', 'Content-Security-Policy': CSP }); r.end(readFileSync(f)); }).listen(PORT, '127.0.0.1');
+const b = await launch({ port: 9831, profile: 'artifact', width: 1280, height: 900 }), U = `http://127.0.0.1:${PORT}/`; await b.send('Storage.clearDataForOrigin', { origin: U.slice(0, -1), storageTypes: 'local_storage' });
+const files = () => b.ev(`performance.getEntriesByType('resource').filter(function(r){return /newyear/.test(r.name)}).map(function(r){return r.name.split('/').pop()+':'+r.responseStatus}).join(' ')`), usual = () => b.ev(`(function(){var x=[].slice.call(document.querySelectorAll('.ny-title button')).filter(function(e){return /USUAL TOWN/i.test(e.textContent)})[0];if(!x)return 'none';x.click();return x.textContent})()`);
 const st = () => b.ev(`JSON.stringify({season:window.__season,qs:window.__qs,page:(document.querySelector('[data-page]:not([hidden])')||{}).dataset.page,ny:!!document.querySelector('.ny-title'),level:!!document.querySelector('.ny-level'),started:document.querySelector('.q-start').hidden,y:Math.round(scrollY),overflow:document.documentElement.scrollWidth-innerWidth})`);
 try {
-  if (process.argv[2] === 'town') { // THE USUAL TOWN on the title: the dressed town, its fireworks, and the parts that came up
+  if (mode === 'town') { // THE USUAL TOWN on the title: the dressed town, its fireworks, and the parts that came up
     await b.goto(U, 2500); await b.ev(`document.getElementById('quest').scrollIntoView({block:'center',behavior:'instant'});1`); await b.sleep(800);
-    const t = Date.now(); console.log('button', await b.ev(`(function(){var x=[].slice.call(document.querySelectorAll('.ny-title button')).filter(function(e){return /USUAL TOWN/i.test(e.textContent)})[0];if(!x)return 'none';x.click();return x.textContent})()`));
-    console.log('in the town', await b.waitFor(`!document.querySelector('.ny-title')&&document.querySelector('.q-start').hidden`, 30000, 100), Date.now() - t, 'ms', await st());
-    console.log('files', await b.ev(`performance.getEntriesByType('resource').filter(function(r){return /newyear/.test(r.name)}).map(function(r){return r.name.split('/').pop()+':'+r.responseStatus}).join(' ')`));
+    const t = Date.now(); console.log('button', await usual());
+    ok('in the town', await b.waitFor(`!document.querySelector('.ny-title')&&document.querySelector('.q-start').hidden`, 30000, 100), Date.now() - t + ' ms ' + await st());
+    { const f = await files(); ok('every part of the town came', ['picture', 'dress', 'night', 'fireworks', 'shirts', 'townsounds'].every(n => f.includes(n + '.js:200')), f); }
     for (let i = 0; i < 6; i++) { await b.sleep(i ? 2500 : 1500); await b.shot(O + 'town-' + i + '.png'); }
     await b.keyDown('KeyW'); await b.sleep(2500); await b.keyUp('KeyW'); await b.shot(O + 'town-walk.png');
-    throw { stack: 'none: the town test ends here' };
+  }
+  if (mode === 'town' || mode === 'boss') { // his fight: the card, the first part, a shot, the music
+    const id = (await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){var v;Object.defineProperty(window,'__qs',{configurable:true,get:function(){return v},set:function(x){v=typeof x==='string'?x+'&nystage=town&endgame=1&god=1':x}})})()` })).identifier;
+    await b.goto(U + '?b', 2500); await b.ev(`document.getElementById('quest').scrollIntoView({block:'center',behavior:'instant'});1`); console.log('query', await b.ev('window.__qs')); await b.startGame();
+    ok('his card is up', await b.waitFor(`!!document.querySelector('#quest .nyb-card')`, 45000, 50), await b.ev(`(document.querySelector('.nyb-tab h4')||{}).textContent||''`)); const f = await files(); ok('night, boss and bosstune were fetched', ['night', 'boss', 'bosstune'].every(n => f.includes(n + '.js:200')), f); await b.sleep(5500); await b.shot(O + 'boss-card.png');
+    await b.tap('KeyF'); ok('the fight is on', await b.waitFor(`!!document.querySelector('#quest .nyb-hp.is-on')&&!document.querySelector('#quest .nyb.is-wide')`, 20000, 50), await b.ev(`document.querySelector('.nyb-hp').innerText.replace(/\\s+/g,' ')`)); await b.sleep(2500); await b.keyDown('KeyF'); await b.sleep(1500); await b.shot(O + 'boss-fight.png'); await b.sleep(5000); await b.shot(O + 'boss-fight-2.png'); await b.keyUp('KeyF');
+    const m = await b.ev(`JSON.stringify([window.Riff&&Riff.playing,window.Riff&&Riff.style,window.Riff&&Riff.nybossBeat&&Riff.nybossBeat()])`); ok('to his own music', /nyboss/.test(m), m); await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }); ok('nothing missing, no errors', !miss.length && !b.errors.length, miss.join(' ')); throw 0;
   }
   await b.goto(U, 2500); console.log('first', await st()); await b.shot(O + '1-first.png');
   await b.ev(`document.getElementById('quest').scrollIntoView({block:'center',behavior:'instant'});1`); await b.sleep(1200); await b.shot(O + '2-title.png');
-  await b.tap('Enter'); let t = Date.now(); const ok = await b.waitFor(`!!document.querySelector('.quest.is-ny')`, 45000, 200); console.log('level opened', ok, Date.now() - t, 'ms', await st()); await b.sleep(7000); await b.shot(O + '3-level.png');
+  await b.tap('Enter'); let t = Date.now(); const up = await b.waitFor(`!!document.querySelector('.quest.is-ny')`, 45000, 200); ok('level opened', up, Date.now() - t + ' ms ' + await st()); await b.sleep(7000); await b.shot(O + '3-level.png');
   await b.tap('Escape'); await b.sleep(2500); console.log('after Esc', await st()); await b.shot(O + '4-town.png');
   for (const p of ['research', 'publications', 'code']) { await b.ev(`window.scrollTo(0,0);document.querySelector('.site-nav a[href="#${p}"]').click();1`); await b.sleep(900); console.log(p, await st(), await b.ev(`document.querySelector('.site-nav .is-active').textContent`)); await b.shot(O + '5-' + p + '.png'); }
   await b.ev(`location.hash='publications';1`); await b.sleep(400); console.log('filter', await b.ev(`(function(){var bs=document.querySelectorAll('.filters button'),n=function(){return [].slice.call(document.querySelectorAll('[data-page=publications] .pub')).filter(function(p){return !p.hidden}).length},a=n();bs[1].click();return a+' -> '+n()+'; home list '+document.querySelectorAll('[data-page=home] .pub:not([hidden])').length})()`));
   await b.ev(`document.querySelector('.site-nav a[href="#home"]').click();1`); await b.sleep(600); console.log('home', await st());
   for (const s of ['christmas', 'halloween', 'ordinary']) { await b.ev(`document.querySelector('[data-season=${s}]').click();1`); await b.sleep(4500); console.log(s, await st()); await b.ev(`document.getElementById('quest').scrollIntoView({block:'center',behavior:'instant'});1`); await b.sleep(400); await b.shot(O + '6-' + s + '.png'); }
   await b.goto(U + '#new-years-day', 1500); console.log('by link', await st());
-  await b.mobile(390, 800); await b.goto(U + '?m#christmas', 2500); console.log('phone', await st()); await b.shot(O + '7-phone.png');
-} catch (e) { console.log('ERR', e.stack); } finally { console.log('missing', miss, 'errors', JSON.stringify(b.errors.slice(0, 12))); await b.close(); srv.close(); }
+  await b.mobile(390, 800); await b.goto(U + '?m#christmas', 2500); console.log('phone', await st()); await b.shot(O + '7-phone.png'); ok('nothing missing, no errors', !miss.length && !b.errors.length);
+} catch (e) { if (e !== 0) { bad++; console.log('ERR', e.stack); } } finally { console.log('missing', miss, 'errors', JSON.stringify(b.errors.slice(0, 12))); await b.close(); srv.close(); } console.log(bad ? bad + ' FAILED' : 'all ok'); process.exitCode = bad ? 1 : 0;

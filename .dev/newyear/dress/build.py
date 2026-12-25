@@ -9,7 +9,7 @@ tail='''
     steps.push(groundUp, palmStep.bind(null, 0), palmStep.bind(null, 1), palmStep.bind(null, 2), furnish, plant, function () { basin(); lagoon(); }, function () { tops = hills(); skyline(); }, finish, warm, compile);
     // a lost context takes the baked noise and sky with it: bake them again
     function again() { try { if (gone) return; bakeNoise(); skyStart(); for (var i = 0; i < TILES; i++) skyTile(i); } catch (e) {} } renderer.domElement.addEventListener('webglcontextrestored', again); undo.push(function () { renderer.domElement.removeEventListener('webglcontextrestored', again); });
-    return { steps: steps, update: update, quality: quality, off: function () { down(); own.forEach(function (o) { try { o.dispose(); } catch (e) {} }); own.length = 0; }, field: uField, fieldAt: uFieldAt.value, sky: uSky, skyGLSL: SKYFN, sheen: uSheen, root: root, show: show, palms: tall, crown: function (id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].p.id === id) return PARTS[i].C; return 0; }, materials: function () { return cuts; } };
+    return { steps: steps, update: update, quality: quality, off: function () { down(); own.forEach(function (o) { try { o.dispose(); } catch (e) {} }); own.length = 0; }, field: uField, fieldAt: uFieldAt.value, sky: uSky, skyGLSL: SKYFN, sheen: uSheen, root: root, show: show, palms: tall, crown: function (id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].p.id === id) return PARTS[i].C; return 0; }, materials: function () { return cuts; }, houses: function () { return PARTS.map(function (b) { return { p: b.p, top: b.C }; }); }, moon: MOON };
   };
 })();
 '''

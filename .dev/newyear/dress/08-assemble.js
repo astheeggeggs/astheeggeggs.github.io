@@ -40,26 +40,29 @@
     var frame = 0, power = 1;
     function update(st) {
       if (st.endgame) { down(); return; } if (!up) show(); if (!up) return;
-      var d = st.dread, t = st.t, cam = st.camera, i, b, on = 0; frame++; uT.value = t % 10000; uDread.value = d; uSheen.value = ctx.parts && ctx.parts.picture ? 0 : 1; dome.position.copy(cam.position); uMan.value.set(st.player.position.x, st.player.position.y + 1.5, st.player.position.z); lookThrough(cam.position, st.dt || .02);
+      var N = st.fight && ctx.parts && ctx.parts.night, n = N ? N.k : 0, more = N ? 1 + .30 * n + .40 * N.boost : 1; uNight.value = n; uCutR.value = N ? 0 : 3.1; if (N) uWind.value.copy(N.wind); else uWind.value.w = 0; uSky.value = n > .5 ? uDark.value : uDay.value;
+      var d = st.dread, t = st.t, cam = st.camera, i, b, on = 0; frame++; uT.value = t % 10000; uDread.value = d; uSheen.value = ctx.parts && ctx.parts.picture ? 0 : 1; dome.position.copy(cam.position); uMan.value.set(st.player.position.x, st.player.position.y + 1.5, st.player.position.z); if (N) { for (i = 0; i < 4; i++) uHills.value[i].set(1e6, 0, 0, 0); } else lookThrough(cam.position, st.dt || .02);
       for (i = 0; i < PARTS.length; i++) {
-        b = PARTS[i]; b.k += (flick(b, t, d) - b.k) * .22; on += b.k / PARTS.length; b.tube.color.setRGB(b.k, b.k * (1 - .5 * d), b.k * (1 - .5 * d)); b.let.color.copy(b.tube.color);
-        // is the camera in the house, or the house between the camera and the man?
-        var p = b.p, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x0 = cam.position.x - p.x, z0 = cam.position.z - p.z, x1 = uMan.value.x - p.x, z1 = uMan.value.z - p.z, ax = x0 * c - z0 * s, az = x0 * s + z0 * c, bx = x1 * c - z1 * s, bz = x1 * s + z1 * c, hw = p.w / 2 + 1, hd = p.d / 2 + 1.2;
+        b = PARTS[i]; b.k += (flick(b, t, d) - b.k) * .22; on += b.k / PARTS.length; b.tube.color.setRGB(b.k * more, b.k * more * (1 - .5 * d), b.k * more * (1 - .5 * d)); b.let.color.copy(b.tube.color);
+        // is the camera in the house, or the house between the camera and the man? In the fight only the first, and only a camera that flies about
+        var p = b.p, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x0 = cam.position.x - p.x, z0 = cam.position.z - p.z, x1 = uMan.value.x - p.x, z1 = uMan.value.z - p.z, ax = x0 * c - z0 * s, az = x0 * s + z0 * c, bx = x1 * c - z1 * s, bz = x1 * s + z1 * c, hw = p.w / 2 + 1, hd = p.d / 2 + 1.2; if (N) { hw = p.w / 2 - .5; hd = p.d / 2 - .5; }
         var inside = Math.abs(ax) < hw + .4 && Math.abs(az) < hd + .4 && cam.position.y < b.H + .3, t0 = 0, t1 = 1, dx = bx - ax, dz = bz - az;
         [[ax, dx, hw], [az, dz, hd]].forEach(function (q) { if (Math.abs(q[1]) < 1e-6) { if (Math.abs(q[0]) > q[2]) t1 = -1; return; } var a = (-q[2] - q[0]) / q[1], e = (q[2] - q[0]) / q[1]; t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e)); });
-        if (!inside && t1 > t0 && t0 < .5 && Math.abs(ax) < hw + 2.4 && Math.abs(az) < hd + 2.8 && cam.position.y < b.H + .3) inside = true;      // under its canopy with the wall in the way: better no house than a ceiling
-        var cut = !inside && t1 > t0 && cam.position.y + (uMan.value.y - cam.position.y) * t1 < b.H + 1.5; b.g.visible = !inside; if (b.p.doorMesh) b.p.doorMesh.visible = !inside;
+        if (!inside && t1 > t0 && t0 < .5 && Math.abs(ax) < hw + 2.4 && Math.abs(az) < hd + 2.8 && cam.position.y < b.H + .3 && !N) inside = true;      // under its canopy with the wall in the way: better no house than a ceiling
+        var cut = !N && !inside && t1 > t0 && cam.position.y + (uMan.value.y - cam.position.y) * t1 < b.H + 1.5; b.g.visible = !inside; if (b.p.doorMesh) b.p.doorMesh.visible = !inside;
         if (cut !== b.cut) { b.cut = cut; b.ms[0].material = cut ? cuts[0] : mWall; b.ms[1].material = cut ? cuts[1] : mGlass; b.ms[2].material = cut ? cuts[2] : b.tube; b.ms[3].material = cut ? cuts[3] : b.let; } if (cut) { cuts[2].color.copy(b.tube.color); cuts[3].color.copy(b.tube.color); }
       }
-      power += (on - power) * (1 - Math.exp(-(st.dt || .02) * 1.2)); uPow.value = (.25 + .75 * power) * (1 - .45 * d);      // a sign may stutter; the light in the street follows slowly uPool.value = clamp(1.15 - d * 1.3, 0, 1);
+      power += (on - power) * (1 - Math.exp(-(st.dt || .02) * 1.2)); uPow.value = (.25 + .75 * power) * (1 - .45 * d) * more;      // a sign may stutter; the light in the street follows slowly uPool.value = clamp(1.15 - d * 1.3, 0, 1);
       var g = clamp(1.2 - d * .9, .3, 1); mGlobe.color.setRGB(g, g * (1 - .72 * d), g * (1 - .85 * d));
       if (lodAt.distanceToSquared(cam.position) > 4 || frame === 1) { lodAt.copy(cam.position); for (i = 0; i < FIELDS.length; i++) place(FIELDS[i], cam.position); }
-      if (stays && base.bm) stays.visible = base.bm.opacity > .5;
+      if (stays && base.bm) stays.visible = base.bm.opacity > .5 && n < .5; if (N && !open_ && n > .5) { open_ = true; clearSquare(); }
       if (frame % 6 === 0) {
         for (i = 0; i < STR.length; i++) { b = STR[i]; if (!b.off && (!b.a.parent || !b.b.parent)) { b.off = true; b.m.forEach(function (m) { m.visible = false; }); } }
         var flat = false; if (flowers) for (i = 0; i < flowers.l.length; i++) { var q = flowers.l[i]; if (q.p.gone && q[7] === 1) { q[7] = .12; flat = true; } } if (flat) place(flowers, cam.position);
       }
     }
+    // the fight is over the square: what hangs there at the height of his eyes comes down, or every target is behind a string of bulbs. The streets beyond keep theirs
+    var open_ = false; function clearSquare() { STR.forEach(function (s) { if (s.off || Math.min(Math.abs(s.x0), Math.abs(s.x1)) > 20) return; s.off = true; s.m.forEach(function (m) { m.visible = false; }); }); (base.g ? base.g.children : []).forEach(function (m) { if (m.material === base.bm) m.visible = false; }); }
     function down() { // the old town again, whole
       if (gone) return; gone = true; if (up) hiddenNow(false); up = false; PARTS.forEach(function (b) { if (b.p.doorMesh) b.p.doorMesh.visible = true; }); scene.remove(root); undo.slice().reverse().forEach(function (f) { try { f(); } catch (e) {} }); undo.length = 0;
     }

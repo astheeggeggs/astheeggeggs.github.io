@@ -567,3 +567,10 @@ section { padding: clamp(2rem, 5vw, 3.5rem) 0; }
 
 /* ---------- endgame: the shooter takes the whole screen ------------------- */
 .quest.is-space .q-pad, .quest.is-space .q-act, .quest.is-space .q-hud, .quest.is-space .q-cross, .quest.is-space .q-dialog, .quest.is-space .q-toast { display: none !important; }
+
+/* a phone on its side: the game is as high as the glass, and the header scrolls away instead of covering it. A strip is left at the edge to scroll the page by */
+@media (hover: none) and (orientation: landscape) and (max-height: 500px) {
+  .site-header { position: static; }
+  .quest, #play, #quest { scroll-margin-top: 6px; }
+  .q-view { aspect-ratio: auto; height: calc(100vh - 14px); height: calc(100dvh - 14px); }
+}

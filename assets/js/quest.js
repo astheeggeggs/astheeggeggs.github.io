@@ -572,8 +572,13 @@
       hearts: function () { return MAX_HITS; }, skin: function () { try { return hats && hats.skin() || 'palmer'; } catch (e) { return 'palmer'; } } }) : null;
     if (!ny || !ny.on) ny = null;
     else ny.dusk({ scene: scene, places: PLACES, colliders: colliders, collide: collide, mx: mx, npcs: NPCS, lake: lakeMat, clouds: cloudMat, ground: groundMat, fading: fading, hemi: hemi, sun: sun, day: DAY, sunAt: SUNAT,
-      camera: camera, player: player, view: view, placeAt: placeAt, baddies: BADDIES, cloudGroups: clouds, winMats: winMats, lampMat: lampMat, markers: markers, props: PROPS, fountain: fountain, dusk: DUSK });
+      camera: camera, player: player, view: view, placeAt: placeAt, baddies: BADDIES, cloudGroups: clouds, winMats: winMats, lampMat: lampMat, markers: markers, props: PROPS, fountain: fountain, dusk: DUSK, state: nyState });
   } catch (e) { ny = null; }
+  // What that town sounds like is newyear/townsounds.js. nyCue tells it that something happened and is true if it has made a sound of it; without the file,
+  // before it is ready and from the endgame on it is false and the blips are what they are. Every call stands behind `ny`. nyState: his walk, for the footsteps.
+  var nyS = null;
+  function nyState() { nyS = nyS || {}; nyS.p = pstate; nyS.driving = driving; nyS.dive = diveT >= 0; nyS.boxed = snBoxed; nyS.snake = SNAKE; return nyS; }
+  function nyCue(ev, a, b) { try { var s = window.NYTownSounds && window.NYTownSounds.on; return !!(s && s.cue(ev, a, b)); } catch (e) { return false; } }
   // CHRISTMAS (festive.js, optional): 24 Dec to 05:59 on 1 Jan in the visitor's own calendar (?festive=1 / 0 forces it) the town is
   // under snow and everybody dresses for it. F throws a snowball instead of rebutting, whatever skin he has earned: at a
   // reviewer in front of him, or just ahead. A hit is the same rebut() underneath, then b.ko holds the man for the length of
@@ -840,7 +845,7 @@
   function begin() {
     if (running || mgsOn || (ny && ny.active)) return;
     if (!mgsTried && mgsStart()) return;
-    running = true; start.hidden = true; if (ny) el.focus({ preventScroll: true }); else el.focus(); blip(440, .06);
+    running = true; start.hidden = true; if (ny) el.focus({ preventScroll: true }); else el.focus(); if (!(ny && nyCue('arrive'))) blip(440, .06);
     music('quest');
     if (MQ) { graceT = MQ_GRACE; camYaw = MQ_YAW; showToast('MASTER QUEST. THE TOWN IS MIRRORED.', 3.5, ['THE REVIEWERS HAVE READ VERSION 1.', 3.5]); }
     if (ny) graceT = Math.max(graceT, 15);                    // New Year's Day opens with fireworks: nobody is caught while he looks up
@@ -849,9 +854,14 @@
     if (lvl === 'town') return;
     if (PARAMS.cave && !lvl) { setTimeout(enterCave, 300); return; }
     if (PARAMS.shmup || lvl === 'shmup') { setTimeout(launchShmup, 300); return; }
-    if (PARAMS.endgame || lvl === 'boss') { setTimeout(startEndgame, 300); return; }
+    if (PARAMS.endgame || lvl === 'boss') { setTimeout(reckoning, 300); return; }
     // a returning player who already holds every fact goes straight to the reckoning
-    if (countFound() === PLACES.length) { showToast('ALL FACTS FOUND. SOMETHING IS COMING.'); setTimeout(function () { if (!endgame && !over) startEndgame(); }, 3500); }
+    if (countFound() === PLACES.length) { showToast('ALL FACTS FOUND. SOMETHING IS COMING.'); setTimeout(reckoning, 3500); }
+  }
+  // the endgame, as soon as it can be: not while he is down the fountain, and on New Year's Day when the city is dressed and its boss is there (or is not coming)
+  function reckoning() {
+    if (endgame || over) return;
+    if (caveOn || diveT >= 0) setTimeout(reckoning, 2000); else if (ny && ny.coming && ny.coming()) setTimeout(reckoning, 150); else startEndgame();
   }
   var musicWanted = true;
   var musicBtn = root.querySelector('[data-music]');
@@ -885,6 +895,7 @@
   function jumpSfx(up) {
     var j = JUMP_SFX[up ? 'up' : 'down'];
     if (fp && sfx(j[0], { pitch: j[1], gain: j[2], gate: 0 })) return;
+    if (ny && nyCue(up ? 'jump' : 'land')) return;
     if (up) { blip(520, .07); setTimeout(function () { blip(780, .06); }, 50); } else blip(200, .05);
   }
   // rendered while the dossier card is up (startEndgame), in the order they are first needed, so no shot waits on a render
@@ -933,7 +944,7 @@
       if (!o.link.internal && o.link.href.indexOf('mailto:') !== 0) { dlgLink.target = '_blank'; dlgLink.rel = 'noopener'; }
       else { dlgLink.removeAttribute('target'); dlgLink.removeAttribute('rel'); }
     }
-    var text = o.text, i = 0, voice = o.voice || (target.kind === 'place' ? SIGN_VOICE : BADDIE_VOICE); blip(660, .05);
+    var text = o.text, i = 0, voice = o.voice || (target.kind === 'place' ? SIGN_VOICE : BADDIE_VOICE); if (!(ny && nyCue('open', target))) blip(660, .05);
     typing = setInterval(function () {
       i += 1; dlgBody.textContent = text.slice(0, i);
       if (i % 2 === 0) speak(voice, text[i - 1] || '');
@@ -943,7 +954,7 @@
     if (target.kind === 'place' && !found[o.id]) {
       found[o.id] = true;
       if (!CHEAT) { try { localStorage.setItem('quest.found', JSON.stringify(found)); } catch (e) {} }
-      updateHud(); showToast('FACT FOUND  ' + countFound() + '/' + PLACES.length);
+      updateHud(); showToast('FACT FOUND  ' + countFound() + '/' + PLACES.length); if (ny) nyCue('fact', countFound(), PLACES.length);
       if (countFound() === PLACES.length) pendingEndgame = true;
     }
   }
@@ -966,10 +977,10 @@
       if (i >= text.length) { clearInterval(typing); typing = null; noticeT = setTimeout(function () { if (!dialogOpen) dlg.hidden = true; }, 2600); }
     }, 24);
   }
-  function closeDialog() { dialogOpen = false; dlg.hidden = true; if (typing) { clearInterval(typing); typing = null; } blip(330, .05); if (pendingEndgame && !endgame) { pendingEndgame = false; startEndgame(); } }
+  function closeDialog() { dialogOpen = false; dlg.hidden = true; if (typing) { clearInterval(typing); typing = null; } if (!(ny && nyCue('close', current))) blip(330, .05); if (pendingEndgame && !endgame) { pendingEndgame = false; reckoning(); } }
   function action() {
     if (!running) { startPress(); return; }
-    if (dialogOpen) { if (typing && current) finishTyping(current); else closeDialog(); return; }
+    if (dialogOpen) { if (typing && current) { finishTyping(current); if (ny) nyCue('page'); } else closeDialog(); return; }
     if (driving) { if (fp) fire(); else carExit(); return; }   // in the Warthog: F is the chain gun in the fight, the door in town
     if (diveT >= 0) return;
     if (fp) { fire(); return; }                        // first person is the endgame: nobody left to talk to, so F fires (E is the car's door)
@@ -1173,6 +1184,7 @@
   function rebut(b) {
     b.flee = 7; b.cool = 2; rebuttals++;
     showToast(fest ? FEST_LINES[(rebuttals - 1) % FEST_LINES.length] : ['REBUTTED!', 'RESPONSE TO REVIEWERS SENT', 'SEE SUPPLEMENTARY NOTE 4', 'WE THANK THE REVIEWER'][rebuttals & 3]);
+    if (ny && nyCue('rebut', b)) return;
     blip(880, .08); setTimeout(function () { blip(1174, .1); }, 90);
   }
   function caught(b) {
@@ -1185,6 +1197,7 @@
     var dx = player.position.x - b.mesh.position.x, dz = player.position.z - b.mesh.position.z, l = Math.hypot(dx, dz) || 1;
     var nx = player.position.x + dx / l * 2.5, nz = player.position.z + dz / l * 2.5;
     if (!collide(nx, nz, 0.5)) player.position.set(nx, 0, nz);
+    if (ny && nyCue('caught', b)) return;
     blip(160, .18); setTimeout(function () { blip(120, .25); }, 150);
   }
   // One place for taking damage in first person: red flash, a heart, and REJECTED! at zero. The sound is DOOM's pain
@@ -1211,6 +1224,7 @@
     if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
     root.classList.add('is-over'); if (overEl) overEl.hidden = false;
     if (window.Riff) Riff.stop(); fireHeld = false; bfgCancel();
+    if (ny && musicWanted && window.Riff && /^nyboss/.test(Riff.style || '')) api.stinger('nybrejected');           // the Vice-Chancellor's (newyear/bosstune.js)
     // everything stops, every module's sounds too (the fight is frozen behind this screen), then the scream and the fall
     var k = fpKit(); if (k) k.stopAll(0.08);
     sfx('player.death');
@@ -1794,7 +1808,7 @@
   }
   // showToast(msg, secs, then): then = [msg, secs] follows when this one runs out, unless another toast replaces it first
   var toastNext = null;
-  function showToast(msg, secs, then) { if (MQ) mqFit(); toast.textContent = msg; toast.hidden = false; toastT = secs || 2.6; toastNext = then || null; }
+  function showToast(msg, secs, then) { if (MQ) mqFit(); toast.textContent = msg; toast.hidden = false; toastT = secs || 2.6; toastNext = then || null; if (ny) nyCue('toast'); }
   /* ------------------------------------------------------------ physics */
   function collide(x, z, r, car) {   // car: the Warthog asking (it drives over the water colliders)
     for (var i = 0; i < colliders.length; i++) {
@@ -1844,7 +1858,7 @@
     if (restT > 0 && !dialogOpen) restT -= dt;          // the rest after a catch starts when its demand is closed
     var t = clock.elapsedTime;
     if (running && dt > 0) {
-      dread = Math.min(1, dread + dt / (endgame ? 4 : DREAD_TIME)); if (window.Riff) Riff.setDread(dread); if (!envLocked) applyDread(t);
+      dread = Math.min(1, dread + dt / (endgame ? 4 : DREAD_TIME)); if (window.Riff) Riff.setDread(dread); if (!envLocked && !(ny && ny.fight)) applyDread(t);   // New Year's own fight has its own night (newyear/night.js)
       if (!surged && dread >= SURGE_AT) { surged = true; if (window.Riff) Riff.takeover(true); }
     }
     if (hurtCool > 0) hurtCool -= dt;
@@ -1857,7 +1871,7 @@
     }
     // the boss module runs inside our clock; while it is `cinematic` it owns the camera and we stand still
     var bossOn = endgame && boss && boss.active, cine = false;
-    if (bossOn) { try { boss.update(dt, t); } catch (err) { console.error(err); } cine = !!boss.cinematic; }
+    if (bossOn) { try { boss.update(dt, t); } catch (err) { console.error(err); } if (boss.failed) bossFit(); cine = !!boss.cinematic; }
     if (fp) {
       if (!cine && fpBlend < 1) {                                                          // the swoop: never behind the dossier card
         if (fpCue === 1) { fpCue = 2; sfx('reload', { delay: FP_READY }); }
@@ -2169,6 +2183,7 @@
     diveT = 0; dive0x = player.position.x; dive0z = player.position.z; pstate.speed = 0; pstate.air = false; pstate.vy = 0;
     prompt.hidden = true;
     var k = fpKit(); if (k) k.warm(['splash']);
+    if (ny && nyCue('dive')) return;
     blip(520, .07); setTimeout(function () { blip(780, .06); }, 50);
   }
   function diveFrame(dt, t) {
@@ -2185,6 +2200,7 @@
     if (diveT >= 0.7 && diveT - dt < 0.7) {               // in: the splash, and he is under
       splashT = 0.6; player.visible = false;
       if (!sfx('splash')) blip(300, .12);
+      if (ny) nyCue('splash');
     }
     if (diveT >= 1.05) {
       if (cave && !caveOn) enterCave();
@@ -2230,7 +2246,7 @@
         onTitle: function (select) { usualTitle(); if (select && intro && intro._setPhase) try { intro._setPhase('select'); } catch (e) {} },
         onTown: function (line, how, then) {                 // straight from a finale, or into the fireworks: nobody should be caught before he has looked round
           start.classList.remove('is-intro'); begin(); if (!running) return; if (how === 'played') line = '1 JANUARY. THE OFFICE IS SHUT. THE REVIEWERS ARE NOT.';
-          if (line) showToast(line, 4, MQ ? ['MASTER QUEST. THE TOWN IS MIRRORED.', 3.5] : then ? [then, 3.5] : null);
+          if (line && countFound() < PLACES.length) showToast(line, 4, MQ ? ['MASTER QUEST. THE TOWN IS MIRRORED.', 3.5] : then ? [then, 3.5] : null);
         }
       });
     } catch (e) { try { ny.stop(); } catch (e2) {} start.classList.remove('is-intro'); }
@@ -2241,6 +2257,9 @@
   function startEndgame() {
     if (endgame) return;
     endgame = true; pendingEndgame = false;
+    usualBoss = boss; if (ny && ny.boss) try { boss = ny.boss(api) || boss; } catch (e) { console.error(e); }                          // New Year's Day has a boss of its own, if everything of his is there
+    if (ny && ny.fight) { toast.hidden = true; toastT = 0; toastNext = null; }                                       // one can see through his card
+    if (ny) nyCue('end');                                                                                          // the town's own sounds stop here, for good
     if (dialogOpen) { dialogOpen = false; dlg.hidden = true; if (typing) { clearInterval(typing); typing = null; } }
     if (driving) carExit(true);
     if (fest) fest.skatePose(0, { player: player, pstate: pstate, skating: false });   // off the ice, if that is where it found him
@@ -2250,6 +2269,15 @@
     markers.forEach(function (m) { m.visible = false; });
     api.setWeapon({ rate: 0.13, speed: 70, gravity: 2.5 });                        // a hundred hits needs a faster arm
     if (!boss) { fpCue = 0; showToast('YOU FOUND EVERYTHING. (THE BOSS IS MISSING.)'); return; }
+    try { boss.start({ hp: PARAMS.bossHp, skipIntro: PARAMS.skipIntro }); } catch (e) { console.error(e); }
+    bossFit();
+  }
+  // New Year's boss is built behind his card. If that fails he says so, and the year-round one takes over, card and all
+  var usualBoss = null;
+  function bossFit() {
+    if (!boss || !boss.failed || !usualBoss || usualBoss === boss) return;
+    try { boss.stop(); } catch (e) {}
+    boss = usualBoss; if (ny && ny.unfit) ny.unfit(); applyDread(0);              // the light of the usual evening again, before he takes it as his own
     try { boss.start({ hp: PARAMS.bossHp, skipIntro: PARAMS.skipIntro }); } catch (e) { console.error(e); }
   }
   function retryBoss() {
@@ -2263,10 +2291,11 @@
     // restart makes its own sound on this same tick, so that is the confirm: a ui.confirm here only made a chord of it.
     var k = fpKit(); if (k) k.stopAll(0.05, SFX_GROUP);
     sfx('reload', { delay: 0.2 });
-    showToast(boss && boss.flies ? 'RESUBMITTED. THE GUEST EDITOR IS WAITING.' : MQ && window.QuestMagician ? 'RESUBMITTED. SENT BACK TO REVIEWER 2.' : 'RESUBMITTED. THE EDITOR IS WAITING.');
+    showToast(boss && boss.again ? boss.again : boss && boss.flies ? 'RESUBMITTED. THE GUEST EDITOR IS WAITING.' : MQ && window.QuestMagician ? 'RESUBMITTED. SENT BACK TO REVIEWER 2.' : 'RESUBMITTED. THE EDITOR IS WAITING.');
   }
   function launchShmup() {
     if (!shmup) { showToast('SPACE IS CLOSED TODAY.'); return; }
+    if (ny) nyCue('hush');
     if (boss && boss.active) { try { boss.stop(); } catch (e) {} }
     if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
     if (driving) carExit(true); if (W) W.clearShots();   // the engine loop and the tracers do not follow him into space
@@ -2276,7 +2305,7 @@
   }
   function enterCave() {
     if (!cave || caveOn || endgame || over) return;
-    caveOn = true;
+    caveOn = true; if (ny) nyCue('hush');
     if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
     fireHeld = false; for (var ck in keys) keys[ck] = false;
     setHud(false); root.classList.add('is-space');
@@ -2290,7 +2319,7 @@
     root.classList.remove('is-space'); setHud(true);
     diveEnd();
     api.teleport(0, 7);                                   // climbs out onto the rim (the hop in needs F, so he is not flushed straight back)
-    var got = res && res.hearts ? res.hearts | 0 : 0;
+    var got = res && res.hearts ? res.hearts | 0 : 0; if (ny) nyCue('climb', got > 0 && !caveTaken);
     if (got > 0 && !caveTaken) {
       caveTaken = true; MAX_HITS += got; drawHearts();   // banked: the hearts themselves show up with first person, at the boss
       if (!CHEAT) { try { localStorage.setItem('quest.cave', JSON.stringify({ hearts: got, credits: res.credits | 0 })); } catch (e) {} }

@@ -1,7 +1,7 @@
 # New Year's Day: GRANT THEFT AUTHOR, Vice-Chancellor City
 
 A short playable level that opens instead of the usual title on **1 January, 06:00 to midnight** by the visitor's clock.
-Built, played through and tested on this laptop in Chrome. **Not committed. Not tried on a real phone, in Safari, in Firefox or on Windows.**
+Built, played through and tested on this laptop in Chrome. Level and dressed town: commit 21e012a, on `rebuild-with-game`. **Sound effects and the boss (25 December) are not committed. Not tried on a real phone, in Safari, in Firefox or on Windows.**
 
 To play it now: restart Jekyll (it runs with `--no-watch`, so it still serves the old files), then `http://127.0.0.1:4321/?newyear=1`.
 
@@ -14,8 +14,10 @@ To play it now: restart Jekyll (it runs with `--no-watch`, so it still serves th
 5. Reviewer 2 drops into the passenger seat, the ramp, the sea, ACCEPTED*.
 6. The usual town, dressed: dusk, wet ground, neon, palms, bunting, beach shirts and fireworks. Reviewers leave you alone for the first 15 s, whichever way you came in.
 
+7. The eighth fact brings THE VICE-CHANCELLOR, in that town, at night: motorcade, helicopter, golden parachute, then the usual rocket to the shooter. Contract, numbers and what was measured: `BOSS.md`.
+
 **THE USUAL TOWN on the title opens that same dressed town at once**, without the level. If its parts are still being built the title shows progress, for 12 s at most, then goes in anyway.
-A part that stands still for 8 s, a file or a step, is left out and the rest go on. The old town changes into the new one in one stroke, when every part is ready, so it is never half dressed.
+A part that stands still for 8 s, a file or a step, is left out and the rest go on (the sounds 2 s, the night 3 s). The old town changes into the new one in one stroke, when every part is ready, so it is never half dressed.
 The fireworks have a big finale about every two minutes, stop as the town darkens with dread, and their sound follows the music button. The rules, the buildings and what blocks you are unchanged.
 
 Losing every heart is DESK REJECTED: any key goes on from the last stage, with reports kept. Esc or SKIP leaves for the usual town at any time.
@@ -36,6 +38,11 @@ No WebGL 2, or drawing without a graphics card: the plain town. If the frame rat
 | `assets/js/newyear/dress.js` | fronts, palms, bunting, lamps, paving, sky, skyline. **Generated**: edit `.dev/newyear/dress/`, then `python3 .dev/newyear/dress/build.py` | 45 KB |
 | `assets/js/newyear/fireworks.js` | the fireworks and their sound | 18 KB |
 | `assets/js/newyear/shirts.js` | the shirts and hats; needs `people.js` beside it | 5 KB |
+| `assets/js/newyear/sounds.js` | the level's sound effects and the car's engine. Missing: the plain tones it had | 16 KB |
+| `assets/js/newyear/townsounds.js` | the dressed town's sound effects. Missing: the usual town's beeps | 12 KB |
+| `assets/js/newyear/boss.js` | THE VICE-CHANCELLOR. Missing or broken: the year-round boss in the plain town | 60 KB |
+| `assets/js/newyear/night.js` | the city at night for the fight, and what it offers the boss. Missing: as above | 9 KB |
+| `assets/js/newyear/bosstune.js` | his music. Missing: the year-round boss's | 13 KB |
 | `quest.js`, `festive.js`, `_layouts/default.html` | small edits: start it, stop drawing the town meanwhile, give up 1 January from 06:00 | |
 
 If any of these is missing, broken or never arrives, the usual game opens. The interfaces are in `.dev/newyear-contract.md` and at the head of each file.
@@ -63,11 +70,13 @@ Browser tests go one at a time: `QUEST_GPU=1 .dev/with-chrome.sh node .dev/newye
 | `regress.mjs`, or `regress.mjs '&newyear=1&nystage=town'` | the usual game, then the same in the dressed town, on the working copies |
 | `.dev/regress.mjs` | the usual game **as Jekyll last built it**, so restart Jekyll first. It looks for the boss card once, after 2.5 s at three times the speed, and can miss it; the one above looks from the start |
 | `page.mjs`, `phone.mjs`, `tablet.mjs up` or `flat` | keys while scrolled away, a hidden tab, a pretend phone, a pretend tablet |
-| `town-enter.mjs button`, `keys`, `level`, `card`, `parts`, `hang`, `slow`, `lost`, `cave`, `sorry` | every way into the dressed town, each part missing or broken, a slow machine, a lost graphics context, cave, endgame and shoot-em-up and back, phones. `hang` stalls each part in turn (`WHAT=dress` for one); `button` compares its longest stop with the usual town's |
+| `town-enter.mjs button`, `keys`, `level`, `card`, `parts`, `hang`, `slow`, `lost`, `cave`, `sorry` | every way into the dressed town, each part missing or broken, a slow machine, a lost graphics context, cave, fight and shoot-em-up and back, phones. `hang` stalls each part in turn (`WHAT=dress` for one, `WHAT=dress,night` for some; all of them about 140 s, near the lock's 170 on a busy laptop); `button` compares its longest stop with the usual town's |
+| `boss.mjs win`, `lose`, `year`, `dark`, `faults`, `unfit`, `other`, `arms`, `see`, `film`, `mix`; `sim` and `boss/host.cjs` need no browser | the Vice-Chancellor, from the eighth fact to the shooter. See the head of the file and `BOSS.md` |
 | `town-play.mjs walk`, `car`, `hats`, `lost`, `build`, `end`, `loop2`, `time` | the dressed town with real keys: Warthog, MASTER QUEST, endgame |
 | `town.mjs OUT all` | pictures from fixed places |
 | `town-load.mjs` | plain and dressed town in turn: is it the town or a busy machine? |
 | `town-film.mjs stills` or `film`, then `town-film.sh` | retakes `shots/town/` |
+| `sound.mjs` | every new sound by itself, a minute of street, drive and town against the music, and what the running town and level play when, footsteps against the drawn feet included. See `SOUND.md` |
 | `memory.mjs`, `gpu.mjs b` or `c` | memory over three entries; cost of one frame |
 | `film.mjs`, then `film.sh` | the moving picture (needs ImageMagick) |
 
@@ -98,7 +107,9 @@ Browser tests go one at a time: `QUEST_GPU=1 .dev/with-chrome.sh node .dev/newye
 
 ## Weak or untested
 
-- The dressed town: nobody has listened to the fireworks or judged the finale's brightness by eye, and no full boss fight was played from it. Everything under "no person has played it" holds here too.
+- The last rule in `assets/css/swank.css` (a phone on its side) works on every day, not only on 1 January; tried in Chrome's phone emulation only.
+- **Nobody has heard the sound effects** (25 December, uncommitted): levels, clicks and timing are measured, not what they sound like. Files to listen to are named in `SOUND.md`. Frame rate and loading time with and without them could not be compared on a busy laptop.
+- The dressed town: nobody has listened to the fireworks or judged the finale's brightness by eye. The boss fight was played only by scripts. Everything under "no person has played it" holds here too.
 - With 1 to 9 games finished, the hats sit on the plain grey jacket, not a beach shirt.
 
 - **No person has played it.** The scripted players know where everything is. Whether it is fun, too easy or too hard is a guess until you try.

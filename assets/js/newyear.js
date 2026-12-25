@@ -1,6 +1,6 @@
 /* newyear.js - New Year's Day: GRANT THEFT AUTHOR, Vice-Chancellor City. Defines window.QuestNewYear(api) only. This file is the
    shell: when, the title, the loader, the way out, and the usual town at dusk. The city, its people, the game and its tune are
-   js/newyear/{world,people,street,tune}.js, and nothing here or there is asked for unless it is the day.
+   js/newyear/{world,people,street,tune,sounds}.js, and nothing here or there is asked for unless it is the day.
 
    When: 1 January from 06:00 to midnight by the visitor's clock (festive.js has 24 December until then). ?newyear=1 forces it, over
    Christmas and Halloween; ?newyear=0 forces it off. Otherwise a forced ?festive / ?halloween wins.
@@ -20,7 +20,7 @@
    ny.frame(visible)             per frame: true if it has the screen, and the town should neither move nor draw
    ny.draw(scene, camera)        draws the town if the picture part is up (true), else the caller does; ny.lift(pitch)    metres the view looks higher, for the fireworks
 
-   THE USUAL TOWN on the title goes straight into the town, dressed by four more files (see THE TOWN'S SUNDAY BEST below). They are built behind the title, stand
+   THE USUAL TOWN on the title goes straight into the town, dressed by five more files (see THE TOWN'S SUNDAY BEST below). They are built behind the title, stand
    still while the level loads and plays, and go on behind its closing card. Whoever is quicker than they are waits up to WAIT seconds, and they join him if that is not enough.
 
    Everything that can go wrong - a file missing, throwing or never arriving, no WebGL2, a lost context, a machine it is too much for -
@@ -142,9 +142,13 @@
       window.addEventListener('keydown', onKey, true); window.addEventListener('resize', onResize);
       if (window.ResizeObserver) { watch = new ResizeObserver(onResize); watch.observe(root); }
       if (o.again) return;
-      if (!refuse()) script('tune').then(null, function () {});     // small, and it has to be there when the key goes down
+      if (!refuse()) { script('tune').then(null, function () {}); script('sounds').then(early, function () {}); }     // small, and they have to be there when the key goes down
       if (/^(a|b|c|jump|end)$/.test(STAGE)) setTimeout(press, 0); else setTimeout(function () { if (!P.hold) townUp(); }, 600);
     }
+    // THE SOUNDS of the title and the loading (newyear/sounds.js; the level looks after its own). Without that file, or fpsfx.js, there are none, and nobody waits for it
+    function hear(n, o) { try { var k = window.NYSounds && api.kit(); if (k && k.has('ny.' + n)) { o = o || {}; o.rate = window.NYSounds.rate('ny.' + n); k.play('ny.' + n, o); } } catch (e) {} }
+    // the first of them are made before there is anything to play them on: fpsfx.js keeps what it has made by sample rate, whoever asked
+    function early() { try { var O = window.OfflineAudioContext; if (O) [44100, 48000].forEach(function (r) { window.FPSFX.kit(new O(1, 1, r)).warm(['ny.press', 'ny.line']); }); } catch (e) {} }
     function onScreen() { var r = root.getBoundingClientRect(), H = window.innerHeight || 800; return Math.min(r.bottom, H) - Math.max(r.top, 0) > Math.min(r.height, H) * 0.5; }
     function onKey(ev) {
       if (!ui || ev.ctrlKey || ev.metaKey || ev.altKey || !onScreen()) return;
@@ -186,7 +190,7 @@
     // no level for this machine: say so on the title, where there is room, and then open the town. A second press does not wait
     function sorry() {
       if (self.phase === 'sorry') { if (Date.now() - self.said > 400) open('sorry'); return; }
-      self.phase = 'sorry'; self.said = Date.now(); ui.box.classList.add('is-sorry'); el('div', 'ny-sorry', ui.box, SORRY); var g = gen; setTimeout(function () { if (g === gen && self.phase === 'sorry') open('sorry'); }, 3200);
+      self.phase = 'sorry'; self.said = Date.now(); hear('sorry'); ui.box.classList.add('is-sorry'); el('div', 'ny-sorry', ui.box, SORRY); var g = gen; setTimeout(function () { if (g === gen && self.phase === 'sorry') open('sorry'); }, 3200);
     }
     function fail(why) { if (!self.active) return; self.why = String(why && (window.__nyStack && why.stack || why.message) || why); town(null); }      // self.why: for the tests
 
@@ -206,16 +210,16 @@
     function press() {
       if (self.phase !== 'title') return;
       var no = refuse(); if (no) { self.why = no; sorry(); return; }
-      self.phase = 'loading'; P.hold = true; ui.box.classList.add('is-loading'); say('Checking the formatting guidelines', 0.02);
-      try { var A = api.audio(); if (A.state === 'suspended') A.resume(); } catch (e) {}
-      play('newyear'); load();
+      self.phase = 'loading'; P.hold = true; ui.box.classList.add('is-loading'); try { var A = api.audio(); if (A.state === 'suspended') A.resume(); } catch (e) {}
+      hear('press'); say('Checking the formatting guidelines', 0.02); play('newyear'); load();
+      var g = gen; script('sounds').then(function () { window.NYSounds.warm(api.kit(), function () { return g === gen && (self.phase === 'loading' || self.phase === 'play'); }); }).then(null, function () {});       // the level's, while the city is built, and the rest of them as he plays
     }
     function has(n) { try { return !!(window.Riff && window.Riff.has && window.Riff.has(n)); } catch (e) { return false; } }
     function play(name) { api.music(name === 'newyear' && !has('newyear') ? 'title' : name); }
 
     /* ================================================================ the loader. Every step checks that nobody has left meanwhile */
     var gen = 0, L = null, NY3 = null, files = {}, moved = 0, ticks = 0, dog = 0;
-    var GLOBAL = { world: 'NYWorld', people: 'NYPeople', street: 'NYStreet' };
+    var GLOBAL = { world: 'NYWorld', people: 'NYPeople', street: 'NYStreet', sounds: 'NYSounds' };
     function script(name) {
       if (files[name]) return files[name];
       return (files[name] = new Promise(function (ok, no) {
@@ -247,7 +251,7 @@
       NY3.then(null, function () { NY3 = null; });
       return NY3;
     }
-    function say(text, k) { moved = Date.now(); ticks = 0; if (ui) { ui.say.textContent = text; ui.bar.style.transform = 'scaleX(' + clamp(k, 0, 1).toFixed(3) + ')'; } }
+    function say(text, k) { moved = Date.now(); ticks = 0; if (ui) { if (self.phase === 'loading' && ui.say.textContent !== text) { if (k > 0.95) hear('stamp', { gain: 0.4 }); else if (k > 0.02) hear('line'); } ui.say.textContent = text; ui.bar.style.transform = 'scaleX(' + clamp(k, 0, 1).toFixed(3) + ')'; } }
     function load() {
       var g = ++gen; clearInterval(dog); moved = Date.now(); ticks = 0;
       // no progress for QUIET seconds of a page that is alive to notice (ticks: a long build step is not a hang)
@@ -421,19 +425,20 @@
     }
     function sky(cam, player, dread, endgame, dt, running) {
       if (!D) return;
+      var fight = !!(endgame && self.fight && P.up.night); if (fight) { try { dread = P.up.night.fall(dread, dt || 0); } catch (e) { drop('night', e); self.fight = fight = false; } endgame = !fight; }      // the fight in the city of the night: for all the other parts the town simply goes on
       pace2(!!running && !endgame);
-      tell('update', { t: performance.now() / 1000, dt: dt || 0, camera: cam, player: player, dread: dread, endgame: !!endgame, running: !!running, quality: P.q });
+      tell('update', { t: performance.now() / 1000, dt: dt || 0, camera: cam, player: player, dread: dread, endgame: !!endgame, fight: fight, running: !!running, quality: P.q });
       var k = clamp(1 - dread * 1.25, 0, 1), i; D.sky.visible = k > 0; D.skyM.opacity = D.discM.opacity = k; D.sky.position.copy(cam.position);
       // between the camera and the man: let him be seen through it
       var a = cam.position.z + 14.2, b = player.position.z + 14.2, want = 1, u; if (a * b < 0) { u = a / (a - b); if (Math.abs(cam.position.x + (player.position.x - cam.position.x) * u) < 7.4 && Math.abs(cam.position.y + (1.6 - cam.position.y) * u - 6) < 1.8 || Math.abs(a) < 8 && Math.abs(cam.position.x) < 9) want = 0; }
       D.bm.opacity += (want - D.bm.opacity) * 0.15; D.bm.visible = D.bm.opacity > 0.02; D.bm.depthWrite = D.bm.opacity > 0.9; D.bm.color.setRGB(1, 1, 1).multiplyScalar(1 - 0.55 * dread); if (P.ready && P.up.picture) { D.bm.color.r *= 1.34; D.bm.color.g *= 1.16; D.bm.color.b *= 1.06; }
       if (signs) signs.forEach(function (n) { var p = n.p, x, z, c, s;
-        if (p) { x = cam.position.x - p.x; z = cam.position.z - p.z; c = Math.cos(p.yaw); s = Math.sin(p.yaw); n.sp.material.opacity = 1 - clamp((x * s + z * c - p.d / 2) / 3, 0, 1) * clamp((29 - Math.hypot(x, z)) / 4, 0, 1); n.sp.visible = n.sp.material.opacity > 0.02; }        // before the house the neon says it; from behind and from afar, this
+        if (p) { x = cam.position.x - p.x; z = cam.position.z - p.z; c = Math.cos(p.yaw); s = Math.sin(p.yaw); n.sp.material.opacity = 1 - clamp((x * s + z * c - p.d / 2) / 3, 0, 1) * clamp((29 - Math.hypot(x, z)) / 4, 0, 1); if (fight) n.sp.material.opacity *= 1 - P.up.night.k; n.sp.visible = n.sp.material.opacity > 0.02; }        // before the house the neon says it; from behind and from afar, this
         if (n.man) n.sp.material.opacity = clamp((cam.position.distanceTo(n.man.position) - 4.5) / 2.5, 0.08, 1); }), (D.o.markers || []).forEach(function (m) { m.scale.setScalar(clamp((cam.position.distanceTo(m.position) - 6.5) / 3.5, 0.01, 1)); });        // a badge or a diamond right in front of the lens hides the town
       if (endgame && !D.end) {                                               // the fight is held in the town it always was
         D.end = 1; plates(false); D.g.visible = false; D.col.forEach(function (c) { var j = D.o.colliders.indexOf(c); if (j >= 0) D.o.colliders.splice(j, 1); }); D.gone.forEach(function (n) { n[0].visible = true; D.o.colliders.push(n[1]); });
       }
-      if (D.end) for (i = 0; i < 3; i++) D.o.sunAt[i] += ([40, 60, 20][i] - D.o.sunAt[i]) * 0.03;
+      if (D.end && !fight) for (i = 0; i < 3; i++) D.o.sunAt[i] += ([40, 60, 20][i] - D.o.sunAt[i]) * 0.03;
     }
     function shirtMat(base, a, b) {
       var c = document.createElement('canvas'); c.width = c.height = 32; var g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 32, 32);
@@ -445,15 +450,18 @@
         [-0.19, 0.19].forEach(function (x) { var l = new T.Mesh(new T.BoxGeometry(0.3, 0.2, 0.06), new T.MeshLambertMaterial({ color: 0x15171f })); l.position.set(x, 2.38, 0.43); m.add(l); }); } catch (e) {}      // Research Finance keeps the tie on
     }
 
-    /* ================================================================ the town's Sunday best: four more files, each a part that can be missing.
+    /* ================================================================ the town's Sunday best: five more files, each a part that can be missing.
        newyear/picture.js  NYPicture    the level's kind of picture over the town's own scene      .draw(scene, camera) -> true if it drew it
        newyear/dress.js    NYDress      the buildings, streets, palms and sky, over dusk() above, which is what is there without it
        newyear/fireworks.js NYFireworks the fireworks and their noise                              .light: { color, k }, .lift(pitch)
        newyear/shirts.js   NYShirts     what the reviewers, the two townspeople and the man wear
+       newyear/townsounds.js NYTownSounds what it sounds like; quest.js tells it what happened
+       newyear/night.js    NYNight      the same town at night, for the fight: what the boss gets as `city`     .fall(dread, dt), .city
+       newyear/boss.js     NYBoss       the boss himself (api, city), fetched when the town is up. Without night, dress or him the year-round boss fights in the plain town, as on other days
        Each is a function (T, ctx) -> { steps: [fn, ..] built one a tick, update(st) per frame, quality(0..2), off() }, all optional. ctx is what quest.js gave
        dusk(), and more (see townUp). A part that throws is switched off and the others go on. ?nyparts=picture,dress asks for those only. */
-    var PARTS = { picture: 'NYPicture', dress: 'NYDress', fireworks: 'NYFireworks', shirts: 'NYShirts' }, P = { up: {}, q: 2, top: 2, ready: false, men: [], why: {}, hold: false, wake: null, still: { file: 0, step: 0 }, seen: 0, k: 0, n: 0, line: 'Waiting for dusk' };
-    var LINES = { picture: 'Waiting for dusk', dress: 'Repainting the departments', fireworks: 'Risk assessing the fireworks', shirts: 'Ironing the reviewers' };
+    var PARTS = { picture: 'NYPicture', dress: 'NYDress', night: 'NYNight', fireworks: 'NYFireworks', shirts: 'NYShirts', townsounds: 'NYTownSounds' }, P = { up: {}, q: 2, top: 2, ready: false, men: [], why: {}, hold: false, wake: null, still: { file: 0, step: 0 }, seen: 0, k: 0, n: 0, line: 'Waiting for dusk' };
+    var LINES = { picture: 'Waiting for dusk', dress: 'Repainting the departments', night: 'Booking the moon', fireworks: 'Risk assessing the fireworks', shirts: 'Ironing the reviewers', townsounds: 'Tuning the fountain' };
     function drop(n, e) { var p = P.up[n]; delete P.up[n]; P.why[n] = String(e && e.message || e); if (window.console && console.warn) console.warn('New Year town: ' + n, e); if (p && p.off) try { p.off(); } catch (e2) {} if (n === 'dress') plates(false); }
     function tell(what, arg) { if (!P.ready) return; for (var n in P.up) if (P.up[n][what]) try { P.up[n][what](arg); } catch (e) { drop(n, e); } }
     function draw(sc, cam) { var p = P.ready && P.up.picture; if (!p) return false; try { return !!p.draw(sc, cam); } catch (e) { try { api.renderer.setRenderTarget(null); } catch (e2) {} drop('picture', e); return false; } }
@@ -470,9 +478,10 @@
     function held() { return P.hold ? new Promise(function (ok) { P.wake = ok; }) : null; }
     // wait for something, but not for ever: STALL seconds without anything of its kind getting anywhere, not counting the time the level is on, and the part is given up. A file that comes
     // late after all finds nobody waiting. So P.ready always comes, and with it whatever is whole; the dress shows itself only then, so nothing is ever left half changed
-    function within(pr, kind) {
+    // (secs: another limit. The sounds are only sounds, and the night is only for the fight: a whole picture does not wait long for them)
+    function within(pr, kind, secs) {
       return new Promise(function (ok, no) {
-        var was = performance.now(), iv = setInterval(function () { var now = performance.now(); if (!P.hold) P.still[kind] += Math.min(500, now - was); was = now; if (P.still[kind] > STALL * 1000) { clearInterval(iv); no(new Error('timed out')); } }, 200);
+        var was = performance.now(), iv = setInterval(function () { var now = performance.now(); if (!P.hold) P.still[kind] += Math.min(500, now - was); was = now; if (P.still[kind] > (secs || STALL) * 1000) { clearInterval(iv); no(new Error('timed out')); } }, 200);
         pr.then(function (v) { clearInterval(iv); ok(v); }, function (e) { clearInterval(iv); no(e); });
       });
     }
@@ -481,17 +490,18 @@
       var want = Object.keys(PARTS), only = query('nyparts'), ctx = Object.assign({}, D.o, { renderer: api.renderer, audio: api.audio, musicWanted: api.musicWanted, root: root, reduced: REDUCED, touch: TOUCH, men: P.men, base: D, parts: P.up, shown: function () { return P.ready; } });
       P.ctx = ctx; api.renderer.domElement.addEventListener('webglcontextrestored', restored); P.q = P.top = can.q; if (!can.picture) want.shift();
       if (only !== null) want = want.filter(function (n) { return only.split(',').indexOf(n) >= 0; });
-      Object.keys(PARTS).forEach(function (n) { GLOBAL[n] = PARTS[n]; }); P.n = want.length * 11 + 6;
+      Object.keys(PARTS).forEach(function (n) { GLOBAL[n] = PARTS[n]; }); GLOBAL.boss = 'NYBoss'; P.n = want.length * 11 + 6;
       (D.o.markers || []).forEach(function (m) { m.traverse(function (o) { o.userData.nyGlow = true; }); });      // the diamonds over the doors keep their gold
       P.promise = want.reduce(function (pr, n, i) {                   // files together, then built one after another in this order
         var got = script(n).then(function () { P.still.file = 0; return true; }, function (e) { P.still.file = 0; P.why[n] = String(e.message); return false; });
-        return pr.then(function () { P.line = LINES[n]; P.k = i * 11; return within(got, 'file').then(null, function (e) { drop(n, e); return false; }); }).then(function (there) {
+        return pr.then(function () { P.line = LINES[n]; P.k = i * 11; return within(got, 'file', n === 'townsounds' ? 2 : n === 'night' ? 3 : 0).then(null, function (e) { drop(n, e); return false; }); }).then(function (there) {
           return Promise.resolve(held()).then(function () { return there; }).then(function (ok) {
             if (!ok) return; var p, l; try { p = P.up[n] = window[PARTS[n]](T, ctx); if (p.quality) p.quality(P.q); } catch (e) { drop(n, e); return; } l = p.steps || [];
             return l.reduce(function (a, fn, j) { return a.then(pause).then(held).then(function () { P.k = i * 11 + 11 * (j + 1) / l.length; P.still.step = 0; if (P.up[n] === p) try { var r = fn(); return r && r.then ? within(r, 'step') : r; } catch (e) { drop(n, e); } }); }, Promise.resolve()).then(null, function (e) { drop(n, e); });
           });
         });
       }, Promise.resolve()).then(held).then(function () { P.line = LINES.picture; P.k = want.length * 11 + 3; P.ready = true; if (P.up.dress) { try { if (P.up.dress.show && !D.end) P.up.dress.show(); } catch (e) { drop('dress', e); } if (P.up.dress) plates(true); } });
+      P.promise.then(function () { if (P.up.night && P.up.dress) { script('bosstune').then(null, function () {}); return script('boss'); } }).then(function () { P.here = true; }, function (e) { P.here = true; P.why.boss = String(e && e.message || e); });
       return P.promise;
     }
     // the town's own signs and the reviewers' badges, in the same words and letters, painted for a dark evening: cream on plum, with a rim of the neon next door
@@ -528,7 +538,18 @@
     }
     function reviewer(m, i) { P.men.push({ mesh: m, i: i, kind: 'reviewer' }); }
 
-    self.draw = draw; self.lift = lift; self.reviewer = reviewer;
+    // the boss of the day: quest.js asks once, as the endgame starts. null: the usual one, in the usual town
+    var boss = null; function theBoss(a) {
+      if (boss) return boss; if (!P.ready || !P.up.night || !P.up.dress || !window.NYBoss || !D || D.end) return null;
+      try { boss = window.NYBoss(P.up.night.city.host(a), P.up.night.city) || null; } catch (e) { boss = null; if (window.console && console.warn) console.warn('New Year boss', e); } self.fight = !!boss; return boss;
+    }
+    // he starts at the door (?endgame=1, the level select): quest.js waits while this says so
+    function coming() { return !P.none && !!D && (!P.promise || !P.ready || !P.here) && performance.now() - (P.asked = P.asked || performance.now()) < (WAIT + 8) * 1000; }
+
+    // he could not be built after all (boss.js says so, quest.js asks): the night goes, and the year-round boss fights in the plain town
+    function unfit() { self.fight = false; if (P.up.night) drop('night', 'no boss for it'); }
+
+    self.fight = false; self.unfit = unfit; self.boss = theBoss; self.coming = coming; self.draw = draw; self.lift = lift; self.reviewer = reviewer;
     self.dusk = dusk; self.npc = function (m, i) { npc(m, i); P.men.push({ mesh: m, i: i, kind: 'npc' }); }; self.sky = sky; self.start = start; self.stop = stop; self.click = click; self.frame = frame;
     self.wants = function (p, warp) { var yes = STAGE !== 'town' && !warp && !p.endgame && !p.shmup && !p.cave; if (!yes) setTimeout(townUp, 0); return yes; };
     self._ = function () { return { L: L, D: D, files: files, P: P, townUp: townUp, three: NY3, refuse: refuse, lettering: lettering, town: town }; };       // for the tests
