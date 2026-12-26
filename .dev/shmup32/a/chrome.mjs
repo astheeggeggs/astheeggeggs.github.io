@@ -1,0 +1,16 @@
+// The moments of scenes.mjs in the real browser: shots.mjs with these scenes instead of its own.   [QUEST_GPU=1] .dev/with-chrome.sh node .dev/shmup32/a/chrome.mjs a set=tlb [only=..] [more] [calm] [dpr=2]
+//   fps   instead: real frames of the last boss, phase 5 with 250 bullets kept up and explosions, today's beside this look's, and the longest frame while the second picture arrives
+import { readFileSync, writeFileSync } from 'node:fs'; const H = new URL('.', import.meta.url).pathname, R = H + '../../../', F = R + '.dev/tmp/shmup32/a/shots-own.mjs'; let s = readFileSync(H + '../shots.mjs', 'utf8'); const rep = (a, b) => { if (!s.includes(a)) throw new Error('shots.mjs changed: ' + a); s = s.replace(a, () => b); };
+rep("'./lib.mjs'", JSON.stringify(H + '../lib.mjs')); rep("'speed', 'list'", "'speed', 'fps', 'list'"); rep('const asked = ', `import { MORE } from ${JSON.stringify(H + 'scenes.mjs')}; SCENES.length = 0; SCENES.push(...MORE);\nconst asked = `);
+rep('await page(b, srv, { seed: 7, q: q(qs) });', "await page(b, srv, { seed: 7, loop: qs.includes('_loop=2') ? 2 : 1, q: q(qs.replace('&_loop=2', '')) });"); rep('else if (hit(s)) {', "else if (hit(s)) { if (/^(q-end|o-end|e-)/.test(s)) await b.sleep(1500);");
+rep("if (phone) await size(390, 844, 2);", "if (Array.isArray(phone)) await size(phone[0] + 100, phone[1] + 100, 1); else if (phone) await size(390, 844, 2);"); rep("shmup32shots", "shmup32own"); rep("if (phone) await b.shot(", "if (phone || /^(q-end|o-end|e-)/.test(s)) await b.shot(");
+if (process.argv.includes('fps')) {
+  const a = s.indexOf("if (!A.includes('speed')) for"), z = s.indexOf('} catch (e) { failed++;'); s = s.slice(0, a) + `
+  for (const sk of ['today', 'a']) for (const full of [0, 1]) { await size(1280, 900, dpr); await page(b, srv, { seed: 7, live: 1, loop: 2, q: 'shmupdbg=1&shmupgod=1&shmupstage=tlb' + (sk === 'a' ? '&shmup32=a&shmup32slow=1' : '') });
+    if (sk === 'a') await b.waitFor('__qs.skin().on||__qs.skin().dead', 8000, 50); await b.ev("__qs.bot(true);1"); await b.sleep(2500); const got = await b.ev('(function(){var c=__cb.map(function(x){return x[1]});var g=__cb.map(function(x,i){return i?x[0]-__cb[i-1][0]:0});return Math.max.apply(null,c.slice(5)).toFixed(1)+" ms; longest gap between two frames "+Math.max.apply(null,g.slice(2)).toFixed(1)})()');
+    await b.ev("__qs.sim(8);__qs.phase(4);__qs.give('W',0);__key('KeyZ',true);" + (full ? "var K=0;(function t(){__raf(t);if(X.G()&&!X.G().paused)X.stress(K++)})();" : '') + '1'); await b.sleep(3000); await b.ev('__cb.length=0;1'); await b.sleep(7000);
+    const r = JSON.parse(await b.ev("(function(){var c=__cb.slice(),d=[],s=[];for(var i=0;i<c.length;i++){s.push(c[i][1]);if(i)d.push(c[i][0]-c[i-1][0]);}d.sort(function(a,b){return a-b});s.sort(function(a,b){return a-b});var p=function(a,q){return +a[Math.min(a.length-1,a.length*q|0)].toFixed(2)};return JSON.stringify({n:c.length,fps:+(1000*d.length/d.reduce(function(a,b){return a+b},0)).toFixed(1),g95:p(d,.95),s50:p(s,.5),s95:p(s,.95),mx:p(s,1),bul:X.bLive(),k:__qs.skin(),boss:__qs.info().boss+__qs.info().phase})})()"));
+    console.log(sk, full ? 'full' : 'fight', JSON.stringify(r), 'longest script in the first 2.5 s, second picture included:', got, 'ms'); }
+` + s.slice(z);
+}
+writeFileSync(F, s); await import(F);

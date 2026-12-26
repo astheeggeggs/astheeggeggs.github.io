@@ -13,8 +13,8 @@ console.log('A hud:', await b.ev(`${q('.q-hud .q-pill')}.textContent.replace(/\\
 await b.goto('http://127.0.0.1:4321/?dread=0.95&timescale=3');
 await b.startGame(); await run(3000);
 check(await b.ev(`${q('.q-cross')}.hidden && ${q('.q-hits')}.hidden`), 'A2 dread 0.95: still third person (no crosshair, no hearts)');
-// ?endgame=1: straight into the fight, in first person, behind the boss's dossier card
-await b.goto('http://127.0.0.1:4321/?endgame=1&timescale=3');
+// ?endgame=1: straight into the fight, in first person, behind the boss's dossier card. shmup32=0: a fight fetches the shooter's look, picked at random; here always the one that fetches nothing
+await b.goto('http://127.0.0.1:4321/?endgame=1&timescale=3&shmup32=0');
 await b.startGame();
 let card = false; for (let i = 0; i < 16 && !card; i++) { card = await b.ev(`!!document.querySelector('#quest .qb-card, #quest .qm-card, #quest .qs-card')`); if (!card) await run(200); }      // looked for from the start: at three times the speed it closes by itself after a few seconds
 check(card, 'B the boss card is up');

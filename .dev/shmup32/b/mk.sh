@@ -1,0 +1,4 @@
+#!/bin/bash
+# builds the renderer; mk.sh <new folder> <spp scale> <zoom> <names[@frame]>...: test pictures there, and a sheet _a.png
+cd "$(dirname "$0")"; T=../../tmp/shmup32/b; mkdir -p $T/raw $T/out; for p in bake world night fire gfx; do [ $T/$p -nt $p.cpp -a $T/$p -nt rt.h -a $T/$p -nt kit.h -a $T/$p -nt models.h -a $T/$p -nt night.h -a \( $p != night -o $T/$p -nt world.cpp \) ] || { echo "building $p"; clang++ -std=c++17 -O3 -ffast-math -march=native -Wno-everything $p.cpp -lz -o $T/$p.new && mv $T/$p.new $T/$p || exit 1; }; done
+[ -z "$4" ] && exit; D=$T/$1; Q=$2; Z=$3; mkdir -p $D; shift 3; for n in "$@"; do $T/bake $D $Q "$n" $Z > /dev/null; done; magick montage $(ls $D/*-*.png | sort -V) -background '#223a5a' -geometry '1x1+6+6<' -tile ${TILE:-10}x $D/_a.png; magick identify $D/_a.png

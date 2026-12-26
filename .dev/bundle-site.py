@@ -11,6 +11,11 @@ if OUT.exists():
     shutil.rmtree(OUT)
 OUT.mkdir(parents=True); (OUT / '.bundle').write_text('made by bundle-site.py\n')
 shutil.copytree(SRC / 'assets', OUT / 'assets')
+# the shooter fetches two of its three looks by itself (shmup.js: BASE, v.base): nothing in the page names them, so say it here if the build forgot them
+looks = [n for n in 'ab' if "newLook('%s')" % n in (OUT / 'assets/js/shmup.js').read_text()]
+for n in looks:
+    f = OUT / 'assets/js' / ('shmup32%s.js' % n); assert f.exists(), 'the build has no %s' % f.name
+    assert any((OUT / 'assets/shmup32' / n).glob('*')), 'the build has no pictures for look ' + n   # whether they are all there: bundle-site-test.mjs shooter
 def main(p):
     h = (SRC / p / 'index.html').read_text(); return h[h.index('<main'):h.index('</main>')].split('>', 1)[1]
 def links(h):

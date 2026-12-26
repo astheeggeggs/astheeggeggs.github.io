@@ -498,7 +498,7 @@
     box(0.5, 0.52, 0.44, shell2, 0, -0.04, 0.96); box(0.42, 0.42, 0.16, copper, 0, -0.04, 1.22);   // battery pack at the back
     box(0.26, 0.42, 0.3, dark, 0.02, -0.5, 0.42);                                 // pistol grip
     box(0.22, 0.2, 0.28, skin, 0.02, -0.72, 0.42); box(0.26, 0.24, 0.34, cuff, 0.02, -0.78, 0.7);        // right hand on the grip
-    box(0.24, 0.22, 0.3, skin, -0.48, -0.42, -0.62); box(0.28, 0.26, 0.36, cuff, -0.56, -0.5, -0.36);    // left hand under the barrel
+    wBfg.userData.left = [box(0.24, 0.22, 0.3, skin, -0.48, -0.42, -0.62), box(0.28, 0.26, 0.36, cuff, -0.56, -0.5, -0.36)];    // left hand under the barrel
     box(0.2, 0.3, 0.26, dark, -0.48, -0.24, -0.62);                               // the foregrip it is holding
     bfgLamp = new THREE.PointLight(0x4dff8a, 0, 6, 2); bfgLamp.position.set(0, -0.02, -1.7); wBfg.add(bfgLamp);
   })();
@@ -739,6 +739,8 @@
   var diveT = -1, dive0x = 0, dive0z = 0, splashT = 0, camDip = 0;
   // THE WARTHOG (warthog.js): the Chief's ride, built only under the Chief skin (W stays null for everybody else)
   var W = null, driving = false, hbPulse = 0, keysText = '';
+  // THE KARAMBIT (karambit.js): five clears and more have one in the left hand, in first person. It does nothing to anything (knife stays null for everybody else)
+  var knife = null, KNF = { on: false, bfg: false, speed: 0, walkT: 0, yaw: 0, pitch: 0, aspect: 1.78, hurt: false };
   if (!CHEAT) try { var cvSave = JSON.parse(localStorage.getItem('quest.cave') || 'null'); if (cvSave && cvSave.hearts > 0) { caveTaken = true; MAX_HITS += cvSave.hearts | 0; } } catch (e) {}
   var fireRate = 0.32, shotSpeed = 30, shotGrav = 9, fireHeld = false, hurtCool = 0, envLocked = false, hudOn = true, shakeAmp = 0, shakeT = 0, shakeDur = 1;
   // MASTER QUEST fairness. The reviewers are quicker, but never quicker than he is (9 u/s): on open ground he can always
@@ -763,9 +765,10 @@
     if (e.code === 'Space') { e.preventDefault(); if (dialogOpen) action(); else if (driving) keys.hb = true; else jump(); }
     if (e.code === 'KeyE' && W && !e.repeat) { e.preventDefault(); carKey(); }   // the Warthog's door (in the endgame F fires)
     if (e.code === 'Escape' && dialogOpen) closeDialog();
+    if (knife) knife.key(e.code, true, e);             // every key the fight has no use for
   });
-  window.addEventListener('keyup', function (e) { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; if (ACT[e.code]) fireHeld = false; if (e.code === 'Space') keys.hb = false; });
-  window.addEventListener('blur', function () { fireHeld = false; for (var k in keys) keys[k] = false; });
+  window.addEventListener('keyup', function (e) { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; if (ACT[e.code]) fireHeld = false; if (e.code === 'Space') keys.hb = false; if (knife) knife.key(e.code, false, e); });
+  window.addEventListener('blur', function () { fireHeld = false; for (var k in keys) keys[k] = false; if (knife) knife.blur(); });
   function jump() {
     if (!running || dialogOpen || over || (endgame && boss && boss.active && boss.cinematic)) return;
     if (driving) { if (fp) carExit(); else hbPulse = 0.5; return; }   // in the car: B is the handbrake in town and the way out during the fight
@@ -1044,8 +1047,18 @@
   // 1.2 s and the weapon shows at its end, so FP_READY lands just before it. The toast waits for the landing, names the
   // input the player actually has, and stays until his first shot (or 6 s).
   var FP_READY = 1.1, FP_TEACH = '', fpTeach = false;
+  function takeKnife() {                               // built behind the dossier card, so that nothing is made or compiled during the fight
+    if (CLEARS < 5 || knife || !window.QuestKarambit) return;
+    var pal = {}; armMats.forEach(function (a) { pal[a[1]] = a[0].color.getHex(); });
+    try { knife = window.QuestKarambit({ THREE: THREE, camera: camera, renderer: renderer, root: root, audio: audio, palette: pal, weapon: weapon, fore: wBfg.userData.left, neon: !!ny }); } catch (e) { console.error(e); knife = null; }
+  }
+  function knifeFrame(dt, cine) {
+    KNF.on = fpBlend >= 1 && !cine && hudOn && !driving && !dialogOpen && !over; KNF.bfg = weaponKind === 'bfg'; KNF.speed = pstate.speed; KNF.walkT = pstate.walkT;
+    KNF.yaw = camYaw; KNF.pitch = fpPitch; KNF.aspect = camera.aspect || 1.78; KNF.hurt = hurtCool > 0; knife.update(dt, KNF);
+  }
   function fpLanded() {
     if (cross) cross.hidden = !hudOn;
+    if (knife) knife.draw(false);
     if (fpCue !== 2) return;
     fpCue = 0; fpTeach = true;
     var touch = !!(window.matchMedia && window.matchMedia('(hover: none), (max-width: 700px)').matches);   // the touch pad's breakpoint (swank.css)
@@ -1223,7 +1236,7 @@
     over = true; overT = 0; dialogOpen = true; dlg.hidden = true; prompt.hidden = true; if (cross) cross.hidden = true; toast.hidden = true;
     if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
     root.classList.add('is-over'); if (overEl) overEl.hidden = false;
-    if (window.Riff) Riff.stop(); fireHeld = false; bfgCancel();
+    if (window.Riff) Riff.stop(); fireHeld = false; bfgCancel(); if (knife) knife.setVisible(false);
     if (ny && musicWanted && window.Riff && /^nyboss/.test(Riff.style || '')) api.stinger('nybrejected');           // the Vice-Chancellor's (newyear/bosstune.js)
     // everything stops, every module's sounds too (the fight is frozen behind this screen), then the scream and the fall
     var k = fpKit(); if (k) k.stopAll(0.08);
@@ -1877,7 +1890,7 @@
         if (fpCue === 1) { fpCue = 2; sfx('reload', { delay: FP_READY }); }
         fpBlend = Math.min(1, fpBlend + dt / 1.2); if (fpBlend >= 1) fpLanded();
       }
-      updateShots(dt); player.visible = driving && !cine; weapon.visible = fpBlend >= 1 && !cine && hudOn && !driving; if (fireHeld && !cine) fire();
+      updateShots(dt); player.visible = driving && !cine; weapon.visible = fpBlend >= 1 && !cine && hudOn && !driving; if (fireHeld && !cine) fire(); if (knife) knifeFrame(dt, cine);
     }
     markers.forEach(function (m, i) { m.rotation.y += dt * 2; m.position.y = 3.6 + Math.sin(t * 3 + i) * 0.25; });
     NPCS.forEach(function (n, i) { n.mesh.position.y = Math.abs(Math.sin(t * 4 + i)) * 0.12; });
@@ -2024,7 +2037,7 @@
     camYaw = Math.atan2(-dx, -dz); fpPitch = Math.max(-1.2, Math.min(1.2, Math.atan2(dy, Math.hypot(dx, dz))));
   }
   function setHud(on) {
-    hudOn = !!on;
+    hudOn = !!on; if (knife && !on) knife.setVisible(false);
     var hud = root.querySelector('.q-hud'); if (hud) hud.style.visibility = on ? '' : 'hidden';
     if (cross) cross.hidden = !on || !fp || fpBlend < 1; if (!on) { prompt.hidden = true; toast.hidden = true; if (!dialogOpen) dlg.hidden = true; }
   }
@@ -2263,7 +2276,7 @@
     if (dialogOpen) { dialogOpen = false; dlg.hidden = true; if (typing) { clearInterval(typing); typing = null; } }
     if (driving) carExit(true);
     if (fest) fest.skatePose(0, { player: player, pstate: pstate, skating: false });   // off the ice, if that is where it found him
-    enterFP();                                         // the only way into first person
+    enterFP(); takeKnife();                            // the only way into first person
     var k = fpKit(); if (k) k.warm(SFX_WARM);
     BADDIES.forEach(function (b) { b.mesh.visible = false; if (b.cone) b.cone.visible = false; });   // the ordinary reviewers know when to leave (and updateBaddies stops)
     markers.forEach(function (m) { m.visible = false; });
@@ -2271,6 +2284,7 @@
     if (!boss) { fpCue = 0; showToast('YOU FOUND EVERYTHING. (THE BOSS IS MISSING.)'); return; }
     try { boss.start({ hp: PARAMS.bossHp, skipIntro: PARAMS.skipIntro }); } catch (e) { console.error(e); }
     bossFit();
+    if (shmup && shmup.prepare) try { shmup.prepare(); } catch (e) { console.error(e); }                               // which of its looks the shooter will have, and the pictures of it: there is a whole fight to fetch them in
   }
   // New Year's boss is built behind his card. If that fails he says so, and the year-round one takes over, card and all
   var usualBoss = null;
@@ -2285,6 +2299,7 @@
     dialogOpen = false; dlg.hidden = true; hits = 0; drawHearts(); hurtCool = 1.5; fireHeld = false;
     shots.forEach(function (sh) { scene.remove(sh.m); }); shots.length = 0;
     if (driving) carExit(true); if (W) W.clearShots();   // REJECTED! in the Warthog: he resubmits on foot, beside it
+    if (knife) knife.draw(true);
     camera.rotation.z = 0; setHud(true);
     if (boss) { try { boss.stop(); boss.start({ hp: PARAMS.bossHp, skipIntro: true, retry: true }); } catch (e) { console.error(e); } }
     // the scream's fall may not have landed yet: cut it, then ready the gun again (HotD's continue). The boss module's
@@ -2300,7 +2315,7 @@
     if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
     if (driving) carExit(true); if (W) W.clearShots();   // the engine loop and the tracers do not follow him into space
     fireHeld = false; for (var k in keys) keys[k] = false;
-    setHud(false); root.classList.add('is-space');
+    setHud(false); root.classList.add('is-space'); if (knife) { knife.dispose(); knife = null; }
     try { shmup.start({ loop: LOOP }); } catch (e) { console.error(e); }
   }
   function enterCave() {

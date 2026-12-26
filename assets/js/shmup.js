@@ -15,11 +15,17 @@
    Test hooks: ?shmupstage=2|mid|boss|tlb|ending  ?shmupgod=1 (counts the deaths it spares)
    ?shmupdbg=1 (window.__qs: info(), bot(on), phase(n), pos(x, y), give(kind, colour), rank(0..1), sim(seconds), reset(), and __qs.sfx: names(), spec(name),
    render(name, rate, parts, raw), ym(score, seconds, lfo), play(name, rate), bus(ctx), log(), stats(), reset())  (and the host's ?shmup=1 ?loop=2 ?timescale=N)
+   Skins: the shooter has three looks, today's (0), painted (a) and rendered (b), and each game is played in one of them, picked at random; ?shmup32=0|a|b
+   forces one. shmup32a.js / shmup32b.js, beside this file, are fetched when needed and draw instead (they only ever see copies; the interface is
+   .dev/shmup32/HOOK.md, the code is the block "skins" below). prepare(): pick and fetch now, for the game that is coming (the host calls it when a boss fight
+   begins). ?shmup32slow=1 (tests): never give a skin up for being slow. __qs.skin() says which it is and how it is doing.
    ============================================================================= */
 (function () {
   'use strict';
+  var BASE = ''; try { BASE = document.currentScript.src.replace(/shmup\.js.*$/, ''); } catch (e) { BASE = ''; }   // where a skin's files are looked for (the bundled site keeps them elsewhere)
+  if (!BASE) BASE = '/assets/js/';
   window.QuestShmup = function (api) {
-    var self = { start: start, stop: stop, active: false };
+    var self = { start: start, stop: stop, prepare: prepare, active: false };
     var W = 360, H = 480, TAU = Math.PI * 2, FONT = '"Press Start 2P", monospace';
     function qp(n, d) { var m = location.search.match(new RegExp('[?&]' + n + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : d; }
     var GOD = qp('shmupgod') === '1', JUMP = qp('shmupstage', ''), DBG = qp('shmupdbg') === '1', botOn = false;
@@ -701,7 +707,7 @@
       spd *= BSP;
       for (var n = 0; n < NB; n++) {
         var i = bCur; bCur = (bCur + 1) % NB;
-        if (!bal[i]) { bal[i] = 1; bx[i] = x; by[i] = y; bvx[i] = Math.cos(ang) * spd; bvy[i] = Math.sin(ang) * spd; bt[i] = type; brot[i] = ((Math.round(ang / TAU * 16) % 16) + 16) % 16; bLive++; return; }
+        if (!bal[i]) { bal[i] = 1; bx[i] = x; by[i] = y; bvx[i] = Math.cos(ang) * spd; bvy[i] = Math.sin(ang) * spd; bt[i] = type; brot[i] = ((Math.round(ang / TAU * 16) % 16) + 16) % 16; bLive++; if (skOn) evFire(x, y, ang, type); return; }
       }
     }
     function medal(x, y, mag) {
@@ -717,14 +723,16 @@
       for (k = 0; k < n; k++) { a = Math.random() * TAU; v = rnd(20, 60 + size * 45); spark(x, y, Math.cos(a) * v, Math.sin(a) * v, rnd(0.25, 0.4 + size * 0.15), (Math.random() * 4) | 0, 1 + ((Math.random() * (1 + size)) | 0)); }
       ring(x, y, 3, 60 + size * 40, 0.25 + size * 0.06, size > 2 ? '#fff' : '#fcd34d');
       if (size > 2) G.shake = Math.max(G.shake, 0.35);
+      if (skOn) ev('boom', x, y, size, quiet ? 1 : 0);
       if (quiet) return;
       if (G.mode === 'ending') sfx.firework(); else if (size > 2) sfx.bigBoom(); else if (size > 1) sfx.boom(); else sfx.pop();
     }
+    var EID = new Int32Array(NE), eidN = 0;                           // a serial number per enemy slot, so that a skin can tell a new enemy from the last one there
     function floatText(s, x, y, col) { for (var i = 0; i < NT; i++) if (!TX[i].on) { var o = TX[i]; o.on = true; o.s = s; o.x = clamp(x, 30, W - 30); o.y = y; o.life = 0.9; o.col = col || '#fff'; return; } }
     function cancelBullets(toMedals) {
       var n = 0;
       for (var i = 0; i < NB; i++) if (bal[i]) { bal[i] = 0; if (toMedals) { medal(bx[i], by[i], true); n++; } else spark(bx[i], by[i], 0, 0, 0.2, 4, 2); }
-      bLive = 0; if (n > 3) sfx.cancel(); return n;
+      bLive = 0; if (n > 3) sfx.cancel(); if (skOn) ev('cancel', P.x, P.y, n, toMedals ? 1 : 0); return n;
     }
     function clearPools() {
       var i; for (i = 0; i < NB; i++) bal[i] = 0; bLive = 0; for (i = 0; i < NM; i++) mal[i] = 0; for (i = 0; i < NP; i++) pl[i] = 0; for (i = 0; i < NS; i++) sal[i] = 0;
@@ -890,21 +898,24 @@
       var stored = 0; try { stored = parseInt(localStorage.getItem('quest.shmup.hi'), 10) || 0; } catch (e) {}
       hiSaved = stored; var hi = Math.max(158000, stored);
       L2 = loop === 2 || JUMP === 'tlb'; HPM = L2 ? 1.3 : 1; SM = L2 ? 2 : 1; BSP = 1; BEAM[2] = BEAM[3] = 0;
-      G = { mode: 'play', t: 0, loop: L2 ? 2 : 1, stage: 1, st: 0, si: 0, script: null, hold: false, score: 0, hi: hi, lives: startLives(), bombs: 3, chain: 0, maxChain: 0, gauge: 0, cites: 0, continues: 0, kills: 0,
-        weapon: 0, level: 1, speed: 0, extend: 0, paused: false, wipe: 0, flash: 1, shake: 0, cardT: 0, cardDur: 1, cardTitle: '', cardSub: '', warnT: 0, warnKind: 1, boss: null, contT: 0,
-        who: '', say: '', sayT: 0, sayN: 0, endT: 0, scroll: 0, girderY: -200, girderSide: 0, girderOn: false, tauntT: 0, tauntI: 0, rank: 0, tlb: false, tlbLv: 1, ghosts: 0, bPeak: 0, revenge: 0, rankQ: 0 };
+      G = blank(hi);
       G.script = scriptFor(1);
       clearPools(); P.x = W / 2; P.y = H + 30; P.inv = 3; P.dead = 0; P.bombT = 0; P.holdT = 0; P.shotT = 0; P.laser = false;
     }
+    function blank(hi) {                                                   // a game that has not begun
+      return { mode: 'play', t: 0, loop: L2 ? 2 : 1, stage: 1, st: 0, si: 0, script: null, hold: false, score: 0, hi: hi, lives: startLives(), bombs: 3, chain: 0, maxChain: 0, gauge: 0, cites: 0, continues: 0, kills: 0,
+        weapon: 0, level: 1, speed: 0, extend: 0, paused: false, wipe: 0, flash: 1, shake: 0, cardT: 0, cardDur: 1, cardTitle: '', cardSub: '', warnT: 0, warnKind: 1, boss: null, contT: 0,
+        who: '', say: '', sayT: 0, sayN: 0, endT: 0, scroll: 0, girderY: -200, girderSide: 0, girderOn: false, tauntT: 0, tauntI: 0, rank: 0, tlb: false, tlbLv: 1, ghosts: 0, bPeak: 0, revenge: 0, rankQ: 0 };
+    }
     function addScore(n) {
       G.score += n; if (G.score > G.hi) G.hi = G.score;
-      if (G.extend < 2 && G.score >= (G.extend ? 1500000 : 400000) * SM) { G.extend++; G.lives++; sfx.extend(); floatText('EXTEND!', P.x, P.y - 30, '#34d399'); }
+      if (G.extend < 2 && G.score >= (G.extend ? 1500000 : 400000) * SM) { G.extend++; G.lives++; sfx.extend(); floatText('EXTEND!', P.x, P.y - 30, '#34d399'); if (skOn) ev('extend', P.x, P.y, G.lives, 0); }
     }
     function mult() { return 1 + Math.min(G.chain, 600) / 20; }
     function chainUp(n) { G.chain += n; G.gauge = 1; if (G.chain > G.maxChain) G.maxChain = G.chain; }
-    function chainBreak() { if (G.chain >= 10) { sfx.chainBreak(); floatText('CHAIN LOST', P.x, P.y - 24, '#ff6b7a'); } G.chain = 0; G.gauge = 0; }
-    function say(who, text) { G.who = who; G.say = text; G.sayLines = wrap(text, 34); G.sayT = 5.5; G.sayN = 0; }
-    function card(title, sub, dur) { G.cardTitle = title; G.cardSub = sub || ''; G.cardT = G.cardDur = dur || 3; }
+    function chainBreak() { if (G.chain >= 10) { sfx.chainBreak(); floatText('CHAIN LOST', P.x, P.y - 24, '#ff6b7a'); if (skOn) ev('chainLost', P.x, P.y, G.chain, 0); } G.chain = 0; G.gauge = 0; }
+    function say(who, text) { G.who = who; G.say = text; G.sayLines = wrap(text, 34); G.sayT = 5.5; G.sayN = 0; if (skOn) ev('say', 0, 0, 0, 0, who, text); }
+    function card(title, sub, dur) { G.cardTitle = title; G.cardSub = sub || ''; G.cardT = G.cardDur = dur || 3; if (skOn) ev('card', 0, 0, G.cardDur, 0, title, G.cardSub); }
     function hasTrack(n) { try { return !!(window.Riff && Riff.has && Riff.has(n)); } catch (e) { return false; } }
     function stageMusic() { return L2 && hasTrack('space2') ? 'space2' : 'space'; }          // riff2.js may or may not have registered the loop-2 tracks
     function bossMusic() { return G.tlb && hasTrack('tlb') ? 'tlb' : stageMusic(); }
@@ -918,7 +929,7 @@
       if (G.weapon === 0) { n = 1 + L * 2; for (k = 0; k < n; k++) { a = -Math.PI / 2 + (k / (n - 1) - 0.5) * (0.2 + L * 0.2); playerShot(P.x, P.y - 12, Math.cos(a) * 540, Math.sin(a) * 540, 1, 0); } P.cd = 0.085; }
       else if (G.weapon === 1) { n = 1 + L; for (k = 0; k < n; k++) { a = -Math.PI / 2 + (k / (n - 1) - 0.5) * 0.5; playerShot(P.x + (k - (n - 1) / 2) * 5, P.y - 10, Math.cos(a) * 480, Math.sin(a) * 480, 1.2, 1); } P.cd = 0.1; }
       else { n = L < 3 ? 2 : L; for (k = 0; k < n; k++) playerShot(P.x + (k - (n - 1) / 2) * 7, P.y - 12, 0, -720, 0, 2); P.cd = 0.065; }
-      play(SHOTS[G.weapon]);
+      play(SHOTS[G.weapon]); if (skOn) ev('shot', P.x, P.y - 12, G.weapon, L);
     }
     function fireLaser(dt) {
       var L = G.level - 1, i, e, hitAny = false, lit = false, hw, dps;
@@ -926,10 +937,10 @@
       if (G.weapon === 0) {                                             // DoDonPachi beam: stops at the first thing it meets
         hw = [5, 6, 7, 9][L]; dps = [64, 84, 106, 130][L]; var best = null, bb = -1e9;
         for (i = 0; i < NE; i++) { e = EN[i]; if (e.on && e.y < P.y && Math.abs(e.x - P.x) < e.hw + hw && e.y + e.hh > bb && e.y > -e.hh) { bb = e.y + e.hh; best = e; } }
-        if (best) { lit = true; P.top = Math.min(P.y - 14, bb - 2); hurt(best, dps * dt, true); hitAny = best.mhp >= 36; if (Math.random() < dt * 40) spark(P.x + rnd(-hw, hw), P.top, rnd(-80, 80), rnd(20, 120), 0.25, 2, 2); }
+        if (best) { lit = true; P.top = Math.min(P.y - 14, bb - 2); hurt(best, dps * dt, true); hitAny = best.mhp >= 36; if (Math.random() < dt * 40) { spark(P.x + rnd(-hw, hw), P.top, rnd(-80, 80), rnd(20, 120), 0.25, 2, 2); if (skOn) ev('hit', P.x, P.top, 10, EN.indexOf(best)); } }
       } else if (G.weapon === 2) {                                      // sniper beam: goes through everything
         hw = [3, 3, 4, 5][L]; dps = [48, 62, 78, 96][L];
-        for (i = 0; i < NE; i++) { e = EN[i]; if (e.on && e.y - e.hh < P.y && Math.abs(e.x - P.x) < e.hw + hw && e.y > -e.hh) { lit = true; hurt(e, dps * dt, true); if (e.mhp >= 36) hitAny = true; if (Math.random() < dt * 25) spark(P.x, e.y + e.hh, rnd(-90, 90), rnd(-20, 60), 0.2, 6, 2); } }
+        for (i = 0; i < NE; i++) { e = EN[i]; if (e.on && e.y - e.hh < P.y && Math.abs(e.x - P.x) < e.hw + hw && e.y > -e.hh) { lit = true; hurt(e, dps * dt, true); if (e.mhp >= 36) hitAny = true; if (Math.random() < dt * 25) { spark(P.x, e.y + e.hh, rnd(-90, 90), rnd(-20, 60), 0.2, 6, 2); if (skOn) ev('hit', P.x, e.y + e.hh, 12, i); } } }
       } else {                                                          // thunder: arcs to the nearest few, no aiming required
         var want = 2 + L, n = 0, k, d, j;
         for (i = 0; i < NE; i++) {
@@ -941,7 +952,7 @@
           lockD[k] = d; lockI[k] = i; if (n < want) n++;
         }
         P.nLock = n; lit = n > 0; dps = [60, 78, 96, 116][L] / Math.sqrt(n || 1);
-        for (j = 0; j < n; j++) { e = EN[lockI[j]]; hurt(e, dps * dt, true); if (e.on && e.mhp >= 36) hitAny = true; if (Math.random() < dt * 20) spark(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), rnd(-60, 60), rnd(-60, 60), 0.2, 4, 2); }
+        for (j = 0; j < n; j++) { e = EN[lockI[j]]; hurt(e, dps * dt, true); if (e.on && e.mhp >= 36) hitAny = true; if (Math.random() < dt * 20) { spark(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), rnd(-60, 60), rnd(-60, 60), 0.2, 4, 2); if (skOn) ev('hit', e.x, e.y, 11, lockI[j]); } }
       }
       for (i = 0; i < NE; i++) { e = EN[i]; if (e.on && Math.abs(e.x - P.x) < e.hw + 16 && Math.abs(e.y - P.y) < e.hh + 18) hurt(e, 45 * dt, true); }   // the aura bites too
       if (hitAny) { if (G.chain > 0) G.gauge = Math.max(G.gauge, 0.5); P.contact += dt; if (P.contact > 0.22) { P.contact = 0; chainUp(1); addScore(10 * Math.round(mult()) * SM); } }
@@ -950,18 +961,20 @@
     function useBomb() {
       if (!G || G.mode !== 'play' || G.paused || G.bombs <= 0 || P.bombT > 0 || P.dead > 0) return;
       G.bombs--; P.bombT = 1.9; P.bombX = P.x; P.bombY = P.y - 10; P.inv = Math.max(P.inv, 3); G.shake = 1; G.flash = Math.max(G.flash, 0.7);
+      if (skOn) ev('bomb', P.bombX, P.bombY, G.bombs, 0);
       sfx.bomb(); cancelBullets(true);
     }
     function killPlayer() {
       if (P.inv > 0 || P.dead > 0 || P.bombT > 0 || G.mode !== 'play') return;
       if (GOD) { G.ghosts++; P.inv = 1; return; }                                  // god mode counts the death it would have been, then a second's grace
+      if (skOn) ev('dead', P.x, P.y, G.lives - 1, G.chain);
       boom(P.x, P.y, 3, true); ring(P.x, P.y, 4, 260, 0.5, '#8ad4ff'); sfx.death(); cancelBullets(false); chainBreak();
       G.lives--; G.shake = 0.8; P.dead = 1.3; P.laser = false; G.rank = Math.max(0, G.rank - 0.3);
       if (G.level > 1) { G.level--; pickup('P', P.x, P.y - 10); }
       if (G.lives < 0) { G.lives = 0; G.mode = 'continue'; G.contT = 9.99; P.dead = 1e9; }
       saveHi();
     }
-    function respawn() { P.x = W / 2; P.y = H + 24; P.inv = 3; P.dead = 0; P.holdT = 0; G.bombs = Math.max(G.bombs, 3); }
+    function respawn() { P.x = W / 2; P.y = H + 24; P.inv = 3; P.dead = 0; P.holdT = 0; G.bombs = Math.max(G.bombs, 3); if (skOn) ev('respawn', P.x, P.y, 0, 0); }
     function updatePlayer(dt) {
       if (P.inv > 0) P.inv -= dt;
       if (P.bombT > 0) updateBomb(dt);
@@ -985,7 +998,7 @@
       if (bLive > 0) { for (i = 0; i < NB; i++) if (bal[i]) { bal[i] = 0; medal(bx[i], by[i], true); } bLive = 0; }
       for (i = 0; i < NE; i++) { e = EN[i]; if (e.on && e.y > -e.hh) hurt(e, (e.boss ? 170 : 260) * dt, false); }
       for (k = 0; k < 3; k++) { a = Math.random() * TAU; spark(P.bombX + Math.cos(a) * rad * 0.8, P.bombY - 60 * grow + Math.sin(a) * rad * 0.8, Math.cos(a) * 90, Math.sin(a) * 90, 0.45, 1 + ((Math.random() * 3) | 0), 3); }
-      if (P.bombT <= 0) G.flash = Math.max(G.flash, 0.35);
+      if (P.bombT <= 0) { G.flash = Math.max(G.flash, 0.35); if (skOn) ev('bombEnd', W / 2, H * 0.42, 0, 0); }
     }
     function updateShots(dt) {
       var i, j, e, lockX = -1, best = 1e9, d;
@@ -997,12 +1010,12 @@
         if (sy_[i] < -14 || sx_[i] < -8 || sx_[i] > W + 8) { sal[i] = 0; continue; }
         for (j = 0; j < NE; j++) {
           e = EN[j]; if (!e.on || Math.abs(sx_[i] - e.x) > e.hw + 2 || Math.abs(sy_[i] - e.y) > e.hh + 6 || e.y < -e.hh) continue;
-          if (sk[i] === 2) { hurt(e, 17 * dt, false); if (Math.random() < 0.1) spark(sx_[i], sy_[i], rnd(-40, 40), rnd(10, 60), 0.15, 6, 1); }   // green pierces: damage while passing through
-          else { hurt(e, sdm[i], false); sal[i] = 0; spark(sx_[i], sy_[i], rnd(-50, 50), rnd(10, 80), 0.15, sk[i] ? 4 : 2, 1); break; }
+          if (sk[i] === 2) { hurt(e, 17 * dt, false); if (Math.random() < 0.1) { spark(sx_[i], sy_[i], rnd(-40, 40), rnd(10, 60), 0.15, 6, 1); if (skOn) ev('hit', sx_[i], sy_[i], 2, j); } }   // green pierces: damage while passing through
+          else { hurt(e, sdm[i], false); sal[i] = 0; spark(sx_[i], sy_[i], rnd(-50, 50), rnd(10, 80), 0.15, sk[i] ? 4 : 2, 1); if (skOn) ev('hit', sx_[i], sy_[i], sk[i], j); break; }
         }
       }
     }
-    function pickup(kind, x, y) { for (var i = 0; i < NK; i++) if (!PK[i].on) { var o = PK[i]; o.on = true; o.kind = kind; o.x = x; o.y = y; o.vx = Math.random() < 0.5 ? -26 : 26; o.vy = 24; o.t = 0; return; } }
+    function pickup(kind, x, y) { for (var i = 0; i < NK; i++) if (!PK[i].on) { var o = PK[i]; o.on = true; o.kind = kind; o.x = x; o.y = y; o.vx = Math.random() < 0.5 ? -26 : 26; o.vy = 24; o.t = 0; if (skOn) ev('drop', x, y, i, 0, kind); return; } }
     function collect(o) {
       var s = '', c = '#fff', snd = 'power', r = 1;
       if (o.kind === 'W') { var w = Math.floor(o.t / 1.1) % 3; c = WEAP[w].col; if (w === G.weapon) { if (G.level < 4) { G.level++; s = 'POWER UP'; } else { addScore(5000); s = '5000'; snd = 'bonus'; } } else { G.weapon = w; s = WEAP[w].name; snd = 'weapon'; r = [1, 1.26, 1.5][w]; } }
@@ -1012,6 +1025,7 @@
       else { G.lives++; s = '1UP'; c = '#34d399'; snd = 'extend'; }
       if (snd === 'power') r = Math.pow(2, (G.level - 2) / 6);            // each power level a whole tone higher; a colour change is R, B, G up a major triad
       o.on = false; play(snd, r); floatText(s, o.x, o.y - 10, c); ring(o.x, o.y, 4, 120, 0.3, c);
+      if (skOn) ev('pickup', o.x, o.y, G.weapon, G.level, o.kind, s);
     }
     function updateItems(dt) {
       var i, o, d, dx, dy, alive = P.dead <= 0 && G.mode === 'play';
@@ -1030,7 +1044,7 @@
         else { mvy[i] = Math.min(70, mvy[i] + 150 * dt); mvx[i] *= 0.98; }
         mx[i] += mvx[i] * dt; my[i] += mvy[i] * dt;
         if (my[i] > H + 8) { mal[i] = 0; continue; }
-        if (alive && d < 13) { mal[i] = 0; G.cites++; addScore(Math.min(2000, 100 * (1 + Math.floor(G.chain / 25))) * SM); sfx.medal(); }
+        if (alive && d < 13) { mal[i] = 0; G.cites++; addScore(Math.min(2000, 100 * (1 + Math.floor(G.chain / 25))) * SM); sfx.medal(); if (skOn) ev('medal', mx[i], my[i], Math.min(2000, 100 * (1 + Math.floor(G.chain / 25))) * SM, G.cites); }
       }
     }
 
@@ -1067,29 +1081,32 @@
         e.ft = rnd(0.5, 1.1); e.ft2 = rnd(1.2, 2); e.ft3 = 2; e.ft4 = 1; e.a = Math.random() * TAU; e.a2 = W / 2; e.a3 = 0; e.n = i; e.stay = type === 'sat' ? 9 : 6.5; e.tl = L2 && d.taunts2 ? d.taunts2 : d.taunts;
         if (path === 'arcR') { e.x = -14; e.y = e.ty; } else if (path === 'arcL') { e.x = W + 14; e.y = e.ty; }
         if (e.boss) { e.y = -d.hh - 10; e.ty = type === 'impact' ? 118 : type === 'hive' ? 96 : 84; e.a = 0; e.ft = 1; }
+        EID[i] = ++eidN; if (skOn) ev(e.boss ? 'boss' : 'spawn', e.x, e.y, i, EID[i], type);
         return e;
       }
       return null;
     }
     function hurt(e, d, fromLaser) {
       if (!e.on || e.dying > 0) return;
-      if (e.boss && (e.y < e.ty - 1 || e.lt > 0 || e.shut > 0)) { if (!fromLaser && P.bombT <= 0) sfx.deflect(); return; }   // no damage while it makes its entrance, catches its breath or seals its core
+      if (e.boss && (e.y < e.ty - 1 || e.lt > 0 || e.shut > 0)) { if (!fromLaser && P.bombT <= 0) { sfx.deflect(); if (skOn) ev('deflect', e.x, e.y, EN.indexOf(e), 0, e.type); } return; }   // no damage while it makes its entrance, catches its breath or seals its core
       e.hp -= d; e.flash = 0.05; if (!fromLaser && P.bombT <= 0) { if (e.boss) sfx.hitHard(); else sfx.hit(); }            // under a bomb, the bomb is the sound
       if (e.hp > 0) return;
       if (e.boss && e.phase < e.def.phases.length - 1) {
         e.phase++; e.hp = e.mhp = e.def.phases[e.phase] * (e.def.tlb ? 1 : HPM); e.lt = 1.8; e.ft = 0.6; e.ft2 = 1.5; e.ft3 = 2.5; e.ft4 = 1.2; e.a = 0; e.shut = 0; BEAM[2] = BEAM[3] = 0;
+        if (skOn) ev('phase', e.x, e.y, e.phase, EN.indexOf(e), e.type);
         var n = cancelBullets(true); addScore((Math.round(10000 * mult() / 10) * 10 + n * 100) * SM); chainUp(10);
         boom(e.x, e.y, 4, true); boom(e.x - 30, e.y + 10, 3, true); boom(e.x + 30, e.y - 6, 3, true); G.shake = 0.7; G.flash = Math.max(G.flash, 0.5); sfx.phaseBreak();
         floatText('PHASE BREAK', e.x, e.y + e.hh + 14, '#fcd34d'); say(e.def.name, e.def.breaks[e.phase - 1] || '...');
         if ((e.type === 'impact' && e.phase === 2) || e.type === 'hive') for (var k = 0; k < 6; k++) boom(e.x + Math.cos(k / 6 * TAU) * 80, e.y + Math.sin(k / 6 * TAU) * 80, 3, true);
         return;
       }
-      if (e.boss) { e.dying = e.type === 'hive' ? 6 : e.type === 'impact' ? 4.2 : 2.6; e.hp = 0; cancelBullets(true); BEAM[2] = BEAM[3] = 0; say(e.def.name, e.def.last); api.music('silence'); sfx.bossBreak(); return; }
+      if (e.boss) { e.dying = e.type === 'hive' ? 6 : e.type === 'impact' ? 4.2 : 2.6; e.hp = 0; if (skOn) ev('bossBreak', e.x, e.y, e.dying, EN.indexOf(e), e.type); cancelBullets(true); BEAM[2] = BEAM[3] = 0; say(e.def.name, e.def.last); api.music('silence'); sfx.bossBreak(); return; }
       kill(e);
     }
     function kill(e) {
       var d = e.def, k, s = Math.round(d.score * mult() * SM / 10) * 10;
       e.on = false; G.kills++; chainUp(1); addScore(s);
+      if (skOn) ev('kill', e.x, e.y, d.hp > 30 ? 3 : d.hp > 8 ? 2 : 1, EN.indexOf(e), e.type === 'bracket' && e.a2 === -1 ? 'bracketR' : e.type, e.drop, s);
       if (L2 && P.dead <= 0 && e.y < P.y - 24 && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 48) {   // ura mode: the dead take a shot at you, more of them as the chain and the rank grow
         var a = aimAt(e.x, e.y), x = G.chain >= 250 ? 2 : G.chain >= 100 ? 1 : 0; G.revenge++; sfx.revenge();
         if (G.rank > 0.7) x++;
@@ -1149,6 +1166,7 @@
         e.dying -= dt; e.ft -= dt;
         if (e.ft <= 0) { e.ft = 0.09; boom(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), (Math.random() * 3 | 0) + 1); medal(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), true); }
         if (e.dying <= 0) {
+          if (skOn) ev('bossDead', e.x, e.y, e.hw, EN.indexOf(e), e.type);
           e.on = false; G.boss = null; G.shake = 1.2; G.flash = 1; addScore(Math.round(e.def.score * mult() * SM / 10) * 10); chainUp(20);
           for (k = 0; k < 10; k++) boom(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), 4, true);
           sfx.bossDie();
@@ -1205,7 +1223,7 @@
     }
     function tlbWarning() {                                                        // THE IMPACT FACTOR was not the end of it
       if (!G.tlb) G.tlbLv = G.level;                                               // the power you brought, which the checkpoint hands back
-      G.tlb = true; G.hold = true; G.warnT = 5.6; G.warnKind = 2; G.boss = null;
+      G.tlb = true; G.hold = true; G.warnT = 5.6; G.warnKind = 2; G.boss = null; if (skOn) ev('warning', 0, 0, G.warnT, 2);
       if (!api.stinger('tlbwarn')) sfx.klaxon();
       api.music('silence');
     }
@@ -1353,8 +1371,8 @@
         if (s[1] === 'card') card(s[2], s[3], s[4]);
         else if (s[1] === 'msg') say(s[2], s[3]);
         else if (s[1] === 'midboss') { G.hold = true; G.boss = spawnEnemy('typesetter', W / 2); G.tauntT = 1.5; G.tauntI = 0; card('MID-BOSS', 'THE TYPESETTER', 2.6); sfx.alert(); }
-        else if (s[1] === 'warn') { G.hold = true; G.warnT = 4.4; sfx.klaxon(); api.music('silence'); }
-        else if (s[1] === 'next') { G.stage = 2; G.script = scriptFor(2); G.si = 0; G.st = 0; }
+        else if (s[1] === 'warn') { G.hold = true; G.warnT = 4.4; if (skOn) ev('warning', 0, 0, G.warnT, G.warnKind); sfx.klaxon(); api.music('silence'); }
+        else if (s[1] === 'next') { if (skOn) ev('stage', 0, 0, 2, 0); G.stage = 2; G.script = scriptFor(2); G.si = 0; G.st = 0; }
         else for (i = 0; i < NSP; i++) if (!SP[i].on) { o = SP[i]; o.on = true; o.type = s[1]; o.x = s[2]; o.path = s[3]; o.n = s[4] || 1; o.gap = s[5] || 0; o.dx = s[6] || 0; o.drop = s[7] || ''; o.ty = s[8] || 90; o.timer = 0; o.k = 0; break; }
       }
       for (i = 0; i < NSP; i++) {
@@ -1734,19 +1752,21 @@
     /* ------------------------------------------------------------ drawing: the playfield (360 x H logical pixels) */
     var overlay = null, styleEl = null, scr = null, sx = null, pf = null, g = null, endEl = null, bombBtn = null, pauseBtn = null, exitBtn = null;
     var narrow = false, fixedOn = false, bandSay = false, dpr = 1, U = 1, pfX = 0, pfY = 0, pfW = 0, pfH = 0, scrW = 0, scrH = 0, gFont = 0, zig = new Float32Array(16);
+    var dr = plainRandom;                                              // the drawing's few random numbers: from the game's own sequence, unless a skin draws (see drawRandoms)
+    function plainRandom() { return Math.random(); }
     function txt(s, x, y, size, col, align) {
       if (gFont !== size) { g.font = size + 'px ' + FONT; gFont = size; }
       g.textAlign = align || 'center'; g.fillStyle = '#05060f'; g.fillText(s, x + 1, y + 1); g.fillStyle = col; g.fillText(s, x, y);
     }
     function wrap(text, max) { var words = String(text).split(' '), lines = [], cur = ''; for (var i = 0; i < words.length; i++) { if (cur && (cur + ' ' + words[i]).length > max) { lines.push(cur); cur = words[i]; } else cur = cur ? cur + ' ' + words[i] : words[i]; } if (cur) lines.push(cur); return lines; }
     function beam(x, top, bot, hw, c0, c1, c2) {
-      var f = (Math.random() * 2) | 0, y, h = bot - top; if (h <= 0) return;
+      var f = (dr() * 2) | 0, y, h = bot - top; if (h <= 0) return;
       g.fillStyle = c0; g.fillRect(x - hw - 2 - f, top, (hw + 2 + f) * 2, h); g.fillStyle = c1; g.fillRect(x - hw, top, hw * 2, h);
       g.fillStyle = c2; g.fillRect(x - hw + 2, top, Math.max(2, hw * 2 - 4), h); g.fillStyle = '#fff'; g.fillRect(x - Math.max(1, hw - 4), top, Math.max(2, hw * 2 - 8), h);
       g.fillStyle = c2; for (y = bot - ((G.t * 700) % 24); y > top; y -= 24) g.fillRect(x - hw - 1, y, hw * 2 + 2, 3);
     }
     function drawBoss(e) {
-      var k, wh = e.flash > 0 && ((G.t * 8) | 0) % 2 === 0, jx = e.dying > 0 ? ((Math.random() * 5) | 0) - 2 : 0, x = Math.round(e.x) + jx, y = Math.round(e.y);
+      var k, wh = e.flash > 0 && ((G.t * 8) | 0) % 2 === 0, jx = e.dying > 0 ? ((dr() * 5) | 0) - 2 : 0, x = Math.round(e.x) + jx, y = Math.round(e.y);
       if (e.type === 'typesetter') {
         g.drawImage(SPR.typesetter, x - 78, y - 44);
         if (wh) { g.globalAlpha = 0.6; g.drawImage(WHT.typesetter, x - 78, y - 44); g.globalAlpha = 1; }   // hit flash you can still read
@@ -1774,11 +1794,17 @@
       }
       g.globalAlpha = 1;
     }
-    function drawField() {
+    function drawEnemy(e, t) {
+      var name = e.type === 'bracket' && e.a2 === -1 ? 'bracketR' : e.type, sp = SPR[name], ex = Math.round(e.x - sp.width / 2), ey = Math.round(e.y - sp.height / 2);
+      g.drawImage(sp, ex, ey);
+      if (e.flash > 0 && ((t * 8) | 0) % 2 === 0) { g.globalAlpha = 0.7; g.drawImage(WHT[name], ex, ey); g.globalAlpha = 1; }
+    }
+    function drawField() { drawWorld(); drawOver(); }
+    function drawWorld() {                                                         // the world and all that flies in it
       var i, k, e, o, y, x, t = G.t, fr = ((t * 12) | 0) % 2;
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.textBaseline = 'top';
       g.fillStyle = G.tlb ? '#10040c' : G.stage > 1 ? '#0c0614' : '#05060f'; g.fillRect(0, 0, W, H);
-      if (G.shake > 0) g.translate(((Math.random() - 0.5) * G.shake * 9) | 0, ((Math.random() - 0.5) * G.shake * 9) | 0);
+      if (G.shake > 0) g.translate(((dr() - 0.5) * G.shake * 9) | 0, ((dr() - 0.5) * G.shake * 9) | 0);
       for (y = (G.scroll % 512) - 512; y < H; y += 512) g.drawImage(NEB[G.stage > 1 ? 1 : 0], 0, 0, 90, 128, 0, y | 0, 360, 512);
       for (i = 0; i < NSTAR; i++) { g.fillStyle = stl[i] === 0 ? '#4a5470' : stl[i] === 1 ? '#9aa3b8' : '#ffffff'; g.fillRect(stx[i] | 0, sty[i] | 0, 1, stl[i] === 2 ? 2 : 1); }
       if (G.girderOn) { x = G.girderSide ? W - 40 : 0; for (k = 0; k < 10; k++) { y = G.girderY + k * 64; if (y > -64 && y < H) g.drawImage(GIRDER, x, y | 0); } y = G.girderY + 256; if (y > -12 && y < H) { g.fillStyle = '#141a2c'; g.fillRect(0, y | 0, W, 10); g.fillStyle = '#232c48'; g.fillRect(0, y | 0, W, 2); for (k = 0; k < W; k += 24) { g.fillStyle = '#2f3a5c'; g.fillRect(k + 4, (y | 0) + 4, 2, 2); } } }
@@ -1792,10 +1818,7 @@
       }
       for (i = 0; i < NE; i++) {
         e = EN[i]; if (!e.on) continue;
-        if (e.boss) { drawBoss(e); continue; }
-        var name = e.type === 'bracket' && e.a2 === -1 ? 'bracketR' : e.type, sp = SPR[name], ex = Math.round(e.x - sp.width / 2), ey = Math.round(e.y - sp.height / 2);
-        g.drawImage(sp, ex, ey);
-        if (e.flash > 0 && ((t * 8) | 0) % 2 === 0) { g.globalAlpha = 0.7; g.drawImage(WHT[name], ex, ey); g.globalAlpha = 1; }
+        if (e.boss) drawBoss(e); else drawEnemy(e, t);
       }
       for (i = 0; i < NS; i++) {
         if (!sal[i]) continue; x = sx_[i] | 0; y = sy_[i] | 0;
@@ -1806,13 +1829,13 @@
       var alive = P.dead <= 0 && G.mode !== 'ending';
       if (alive && P.laser) {
         var L = G.level - 1, x0 = Math.round(P.x), y0 = Math.round(P.y) - 13;
-        if (G.weapon === 0) { beam(x0, Math.max(0, P.top), y0, [5, 6, 7, 9][L], '#9f1a1a', '#ff5a4a', '#ffd27a'); if (P.top > 0) { g.fillStyle = ((t * 30) | 0) % 2 ? '#fff' : '#ffd27a'; g.beginPath(); g.arc(x0, P.top, 8 + L * 2 + Math.random() * 3, 0, TAU); g.fill(); } }
+        if (G.weapon === 0) { beam(x0, Math.max(0, P.top), y0, [5, 6, 7, 9][L], '#9f1a1a', '#ff5a4a', '#ffd27a'); if (P.top > 0) { g.fillStyle = ((t * 30) | 0) % 2 ? '#fff' : '#ffd27a'; g.beginPath(); g.arc(x0, P.top, 8 + L * 2 + dr() * 3, 0, TAU); g.fill(); } }
         else if (G.weapon === 2) beam(x0, 0, y0, [3, 3, 4, 5][L], '#0f5f2f', '#22c55e', '#b6ffce');
         else {
           var nl = P.nLock || 2;
           for (k = 0; k < nl; k++) {
             var tx = P.nLock ? EN[lockI[k]].x : x0 + (k ? 26 : -26), ty = P.nLock ? EN[lockI[k]].y : y0 - 70, dx = tx - x0, dy = ty - y0, len = Math.hypot(dx, dy) || 1, s;
-            for (s = 1; s < 7; s++) { var off = (Math.random() - 0.5) * 22; zig[s * 2] = x0 + dx * s / 7 - dy / len * off; zig[s * 2 + 1] = y0 + dy * s / 7 + dx / len * off; }
+            for (s = 1; s < 7; s++) { var off = (dr() - 0.5) * 22; zig[s * 2] = x0 + dx * s / 7 - dy / len * off; zig[s * 2 + 1] = y0 + dy * s / 7 + dx / len * off; }
             for (var pass = 0; pass < 2; pass++) { g.strokeStyle = pass ? '#ffffff' : '#3f8fff'; g.lineWidth = pass ? 1 : 3 + L; g.beginPath(); g.moveTo(x0, y0); for (s = 1; s < 7; s++) g.lineTo(zig[s * 2], zig[s * 2 + 1]); g.lineTo(tx, ty); g.stroke(); }
             if (P.nLock) { g.fillStyle = '#d6efff'; g.fillRect((tx | 0) - 3, (ty | 0) - 3, 6, 6); }
           }
@@ -1838,6 +1861,9 @@
       for (i = 0; i < NB; i++) if (bal[i]) { k = bt[i]; g.drawImage(BS[k][k > 3 ? brot[i] : fr], (bx[i] - (k > 1 ? 7 : 4)) | 0, (by[i] - (k > 1 ? 7 : 4)) | 0); }
       for (i = 0; i < NT; i++) { o = TX[i]; if (o.on) txt(o.s, o.x | 0, o.y | 0, 8, o.life < 0.3 && ((t * 20) | 0) % 2 ? '#9aa3b8' : o.col); }
       g.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    function drawOver() {                                                          // what is written over it: boss bar, WARNING, stage card, the narrow HUD, continue, paused
+      var k, e, y, x, t = G.t, fr = ((t * 12) | 0) % 2;
       if (G.boss && G.boss.on) {
         e = G.boss; y = narrow ? (L2 ? 44 : 40) : 8;                     // narrow: clear of the score / chain block (and the rank bar) above
         if (narrow) { g.fillStyle = 'rgba(5,6,15,.62)'; g.fillRect(0, y - 4, W, 24); }
@@ -2026,6 +2052,7 @@
         pauseBtn.style.left = Math.round(scrW / dpr - 46) + 'px'; pauseBtn.style.top = '10px';           // out in the bezel, clear of the boss bar
         exitBtn.style.left = Math.round(scrW / dpr - 74) + 'px'; exitBtn.style.top = '46px';
       }
+      if (view) viewLayout();
     }
     function checkSize() {
       if (!overlay) return;
@@ -2133,23 +2160,298 @@
     }
 
     /* ------------------------------------------------------------ compose the cabinet */
-    function compose() {
+    function composeClear() {
       sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.imageSmoothingEnabled = false; sx.textBaseline = 'top';
       sx.fillStyle = '#080a14'; sx.fillRect(0, 0, scrW, scrH);
-      if (!narrow && pfX > 40) { try { drawPanels(); } catch (e) { oops(e); narrow = true; } }
-      sx.drawImage(pf, 0, 0, W, H, pfX, pfY, pfW, pfH);
+    }
+    function composeEdge() {
       var b = Math.max(2, (dpr * 2) | 0);
       sx.fillStyle = '#1b2238';
       sx.fillRect(pfX - b, pfY - b, pfW + b * 2, b); sx.fillRect(pfX - b, pfY + pfH, pfW + b * 2, b);
       sx.fillRect(pfX - b, pfY, b, pfH); sx.fillRect(pfX + pfW, pfY, b, pfH);
-      if (G.flash > 0.004 && !G.paused) { sx.globalAlpha = Math.min(1, G.flash); sx.fillStyle = '#ffffff'; sx.fillRect(pfX, pfY, pfW, pfH); sx.globalAlpha = 1; }   // a frozen frame must stay readable
+    }
+    function composeFlash() { sx.globalAlpha = Math.min(1, G.flash); sx.fillStyle = '#ffffff'; sx.fillRect(pfX, pfY, pfW, pfH); sx.globalAlpha = 1; }
+    function composeWipe() { if (G.wipe > 0.004) { sx.globalAlpha = Math.min(1, G.wipe); sx.fillStyle = '#ffffff'; sx.fillRect(0, 0, scrW, scrH); sx.globalAlpha = 1; } }
+    function compose() {
+      composeClear();
+      if (!narrow && pfX > 40) { try { drawPanels(); } catch (e) { oops(e); narrow = true; } }
+      sx.drawImage(pf, 0, 0, W, H, pfX, pfY, pfW, pfH);
+      composeEdge();
+      if (G.flash > 0.004 && !G.paused) composeFlash();                          // a frozen frame must stay readable
+      composeBand();
+      composeWipe();
+    }
+    function composeBand() {                                                     // the phone's strip under the field: who is talking
       if (bandSay && G.sayT > 0 && G.say) {
         if (bandKey !== G.say || bandN !== bandChars) { bandKey = G.say; bandN = bandChars; bandLines = wrap(G.say, bandChars); }
         var fb = Math.max(8, Math.round(9 * dpr)), yb = pfY + pfH + Math.round(14 * dpr), nb = Math.floor(G.sayN), kb;
         ptxt(G.who, Math.round(12 * dpr), yb, fb, '#fcd34d', 'left'); yb += Math.round(fb * 1.9);
         for (kb = 0; kb < bandLines.length && nb > 0; kb++) { ptxt(bandLines[kb].slice(0, nb), Math.round(12 * dpr), yb, fb, '#f4f6fb', 'left'); nb -= bandLines[kb].length; yb += Math.round(fb * 1.5); }
       }
-      if (G.wipe > 0.004) { sx.globalAlpha = Math.min(1, G.wipe); sx.fillStyle = '#ffffff'; sx.fillRect(0, 0, scrW, scrH); sx.globalAlpha = 1; }
+    }
+
+    /* ------------------------------------------------------------ skins: three looks for the same game, a third of the games each
+       WHICH: every start() plays one look from its first frame to its last: '0' (this file's own drawing), 'a' (shmup32a.js, painted) or 'b' (shmup32b.js,
+       rendered). Picked at random with a source of its own (never Math.random: that is the game's), never the same twice running for one visitor, not one that
+       proved too slow on this device in the last 30 days, and always 0 where the browser asks to save data. ?shmup32=0|a|b forces one, and is not remembered.
+       WHEN: prepare() picks and fetches, long before if the host says so, else at the start. If the look is not there when the shooter opens, the opening waits,
+       at most WAITMAX seconds, before any step, music or random number; then the whole game is played in look 0, and what is still coming is there for the next one.
+       HOW: each file defines window.Shmup32(view) → a skin: {scale, fit, ready, tick, world, over, panels, narrow, flash, stop}, all optional; a layer that is
+       absent or returns false is drawn as today. The interface is .dev/shmup32/HOOK.md, the proofs hook-test.mjs and pick-test.mjs beside it.
+       THE GAME DOES NOT NOTICE: a skin is only called from paint(), after the simulation's steps, and is handed copies: every array and object in `view`
+       is a mirror refreshed before each paint, nothing in this file reads it back. Today's drawing takes a few numbers from Math.random, between the
+       simulation's own; under a skin exactly as many are thrown away (drawRandoms), and Math.random is a generator of the skin's own while it is called.
+       IT CAN ONLY FAIL TO TODAY'S LOOK: missing or unusable: before the game begins. Throwing, or far too slow (over DROPMS a frame for most of 90 frames): at once;
+       the frame it threw in is drawn again as today's, in the same paint. A little too slow (over SLOWMS): it keeps this game to its end and is not picked again
+       on this device for 30 days. */
+    var FORCE = /^[0ab]$/.test(qp('shmup32', '')) ? qp('shmup32', '') : '', PATIENT = qp('shmup32slow') === '1', WAITMAX = 4, SLOWMS = 16, DROPMS = 32, SLOWN = 90, SLOWFOR = 30 * 864e5, LOOKKEY = 'quest.shmup.looks';
+    var LOOKS = { a: newLook('a'), b: newLook('b') }, nextPick = '', gamePick = '', look = null, waitT = 0, waitSeen = 0, waited = 0, fontT = 0, memo = null;   // look: the skin's record while one draws; waitT: when the wait began, 0: none
+    var skin = null, skOn = false, skWhy = '', skSlow = 0, skHeavy = 0, skNoted = false, skAvg = 0, skMax = 0, skPaints = 0, skLastT = 0, skNone = false;
+    var view = null, sf = null, sg = null, mid = null, midx = null, motion = null, vrand = rng(0x32b17), GK = [], PKEY = [], EK = [], IK = [], TK = [], RK = [];
+    var NEV = 1024, EVR = [], evHead = 0, evN = 0, evLost = 0;
+    function newLook(n) { return { name: n, asked: false, failed: false, broken: false, why: '', skin: null, view: null, sf: null }; }   // failed: not to be had now; broken: not again on this page
+
+    /* what this visitor has seen: {last: '0'|'a'|'b', slow: {a: time}}. Without localStorage it lasts as long as the page */
+    function recall() {
+      var m = null, o = { last: '', slow: {} }, k; try { m = JSON.parse(localStorage.getItem(LOOKKEY)); } catch (e) { m = null; }
+      if (!m || typeof m !== 'object') m = memo || o;
+      o.last = String(m.last); for (k in LOOKS) if (m.slow && +m.slow[k] > 0) o.slow[k] = +m.slow[k];
+      return o;
+    }
+    function remember(m) { memo = m; try { localStorage.setItem(LOOKKEY, JSON.stringify(m)); } catch (e) {} }
+    function chance() {                                                     // 0-1, not from the game's sequence
+      try { return window.crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return rng((Date.now() ^ (nowSec() * 1e6)) | 0)(); }
+    }
+    function choose() {
+      if (FORCE) return FORCE;
+      try { if (window.navigator.connection.saveData) return '0'; } catch (e) {}
+      var m = recall(), now = Date.now(), all = ['0', 'a', 'b'], can = [], i, k;
+      for (i = 0; i < 3; i++) { k = all[i]; if (k === '0' || !(LOOKS[k].broken || Math.abs(now - m.slow[k]) < SLOWFOR)) can.push(k); }
+      i = can.indexOf(m.last); if (i >= 0 && can.length > 1) can.splice(i, 1);
+      return can[Math.floor(chance() * can.length)];
+    }
+    function prepare() {                                                    // the host: a fight is on, the shooter comes after it. May be called as often as one likes; never throws
+      try {
+        if (self.active) return;
+        if (!nextPick) nextPick = choose();
+        if (LOOKS[nextPick]) { lookLoad(LOOKS[nextPick]); fontUp(); }
+      } catch (err) { oops(err); }
+    }
+
+    function lookLoad(l) {                                                  // its file, once; again only if it did not come
+      if (l.asked || l.broken) return;
+      var s = document.createElement('script'); l.asked = true; l.failed = false; l.why = '';
+      s.async = true; s.onload = function () { var f = window.Shmup32; window.Shmup32 = undefined; lookMake(l, f); }; s.onerror = function () { lookFail(l, 'missing', true); };
+      s.src = BASE + 'shmup32' + l.name + '.js'; (document.head || document.documentElement).appendChild(s);
+    }
+    function lookMake(l, f) {                                               // the file is there: the skin is made at once, so that its pictures come too; perhaps long before the shooter, perhaps in the middle of a game in another look
+      if (typeof f !== 'function') { lookFail(l, 'no Shmup32'); return; }
+      var v0 = view, g0 = G, n0 = evN, h0 = evHead, t0 = skLastT, r;
+      try {
+        if (!G) G = blank(0); buildView(l.name); l.view = view; skSay = null; skinSync(); view.n = view.nEvents = 0;
+        r = lookCall(null, f, view);
+      } catch (err) { r = null; l.why = 'start: ' + err; }
+      view = v0; G = g0; evN = n0; evHead = h0; skLastT = t0; skG = skSay = null;
+      if (!r || typeof r !== 'object') lookFail(l, l.why || 'Shmup32 returned no skin'); else l.skin = r;
+    }
+    function lookFail(l, why, again) {
+      l.failed = true; l.broken = !again; l.asked = !again; l.why = String(why); l.skin = l.view = l.sf = null;
+      try { console.warn('shmup: skin ' + l.name + ' dropped: ' + why); } catch (e) {}
+    }
+    function lookReady(l) {                                                 // one asking; a skin may do a piece of its baking at each
+      if (!l.skin || !fontUp()) return false;
+      try { return !l.skin.ready || !!lookCall(l, l.skin.ready); } catch (err) { lookFail(l, 'start: ' + err); return false; }
+    }
+    function fontUp() {                                                     // a skin bakes its letters: not before the pixel font is there, or 2.5 s have passed
+      var f = document.fonts; try { if (!f || !f.check || f.check('8px ' + FONT)) return true; if (!fontT) { fontT = nowSec(); f.load('8px ' + FONT); } } catch (e) { return true; }
+      return nowSec() - fontT > 2.5;
+    }
+    function lookCall(l, f, a, b) {                                         // every call into a skin: Math.random is its own meanwhile
+      var mr = Math.random; Math.random = vrand;
+      try { return f.call(l && l.skin, a, b); } finally { Math.random = mr; }
+    }
+
+    /* the opening */
+    function opened() {                                                     // the shooter has the screen: begin, or wait for the look
+      var l = LOOKS[nextPick]; gamePick = nextPick; skWhy = ''; waited = 0; waitT = 0;
+      if (!l || l.failed || lookReady(l)) { playIn(l); return; }
+      waitT = waitSeen = nowSec(); bombBtn.hidden = pauseBtn.hidden = true; dbgInstall(); warm(30);
+    }
+    function opening() {                                                    // a frame of the wait → true: the game begins, in this same frame
+      var l = LOOKS[nextPick], t = nowSec(), up = false, n = 0;
+      if (t - waitSeen > 1) waitT += t - waitSeen; waitSeen = t;            // the tab was hidden, the machine asleep: that is not waiting, and nothing could be made ready meanwhile
+      do up = lookReady(l); while (!up && l.skin && ++n < 8 && nowSec() - t < 0.012);
+      if (!up && !l.failed && t - waitT < WAITMAX) { paintWait(t - waitT); if (!l.skin) warm(6); return false; }
+      if (!up && !l.failed) { skWhy = 'not ready within ' + WAITMAX + ' s'; try { console.warn('shmup: skin ' + l.name + ': ' + skWhy + ', not in this game'); } catch (e) {} }
+      waited = t - waitT; playIn(up || l.failed ? l : null); return true;
+    }
+    function paintWait(t) {                                                 // the white the boss left behind, then black and a line; a short wait is over before the white is
+      checkSize();
+      var s = Math.round(8 * dpr), w = Math.min(1, 1.6 - t * 2);
+      sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.fillStyle = '#000'; sx.fillRect(0, 0, scrW, scrH);
+      if (t > 0.8) ptxt('YOUR MANUSCRIPT IS BEING REFORMATTED.', Math.round(scrW / 2), Math.round((scrH - s) / 2), s, '#9aa3b8', 'center');
+      if (w > 0) { sx.globalAlpha = w; sx.fillStyle = '#fff'; sx.fillRect(0, 0, scrW, scrH); sx.globalAlpha = 1; }
+    }
+    function playIn(l) {                                                    // the first moment of the game, in the look it keeps
+      var was = waitT; waitT = 0; pFont = 0; skNoted = false; skSlow = skHeavy = skAvg = skMax = skPaints = evLost = 0;
+      if (l && l.failed) { skWhy = l.why; l = null; }
+      if (l) skinOn(l);
+      if (!FORCE) { var m = recall(); m.last = l ? l.name : '0'; remember(m); }
+      if (was) bombBtn.hidden = pauseBtn.hidden = false;
+      applyJump();
+      if (!was) dbgInstall();
+      warm(30);                                                             // the head of the queue now, behind the white flash
+      sfx.start();
+      if (G.mode === 'play' && G.warnT <= 0) api.music(stageMusic());
+      lastT = 0; acc = 0; frameN = 0;
+    }
+    function skinOn(l) {
+      look = l; skin = l.skin; view = l.view; view.scale = skin.scale === 2 ? 2 : 1; skSay = null;
+      sf = l.sf; if (!sf || sf.width !== W * view.scale) sf = l.sf = mk(W * view.scale, H * view.scale);
+      sg = sf.getContext('2d', { alpha: false });
+      skOn = true; skLastT = G.t; evN = 0; view.n = 0; ev('on', 0, 0, 0, 0); viewLayout();
+      overlay.setAttribute('data-skin', l.name);
+    }
+    function skinDrop(why, slow) {                                          // in the middle of play: today's look, from now on
+      var l = look; skOn = false; skWhy = String(why); look = skin = view = sf = sg = mid = midx = null; pFont = 0;
+      if (overlay) overlay.removeAttribute('data-skin');
+      if (scr) { scr.width = scrW; sx.textBaseline = 'top'; }                       // whatever state it left on the screen's canvas goes with it
+      lookFail(l, why); if (slow) noteSlow(l.name);
+    }
+    function noteSlow(n) { if (FORCE) return; var m = recall(); m.slow[n] = Date.now(); remember(m); }   // not picked on this device for SLOWFOR
+
+    /* what happened since the last paint: pooled records in a ring, the oldest lost first */
+    function ev(type, x, y, a, b, s, s2, n) {
+      var o; if (evN < NEV) o = EVR[(evHead + evN++) % NEV]; else { o = EVR[evHead]; evHead = (evHead + 1) % NEV; evLost++; }
+      o.type = type; o.t = G.t; o.x = x; o.y = y; o.a = a; o.b = b; o.s = s || ''; o.s2 = s2 || ''; o.n = n || 0;
+    }
+    function evFire(x, y, ang, type) {                                      // one record per muzzle and step, however many bullets left it
+      var o = evN ? EVR[(evHead + evN - 1) % NEV] : null;
+      if (o && o.type === 'fire' && o.t === G.t && o.x === x && o.y === y && o.b === type) { o.n++; return; }
+      ev('fire', x, y, ang, type, '', '', 1);
+    }
+
+    /* the view: copies */
+    function plainKeys(o) { var k, out = []; for (k in o) if (o.hasOwnProperty(k) && (typeof o[k]) !== 'object' && (typeof o[k]) !== 'function') out.push(k); return out; }
+    function copy(keys, from, to) { for (var i = 0; i < keys.length; i++) to[keys[i]] = from[keys[i]]; }
+    function frozen(o) { var k, c; if (!o || typeof o !== 'object') return o; c = o.length !== undefined ? [] : {}; for (k in o) if (o.hasOwnProperty(k)) c[k] = frozen(o[k]); return Object.freeze(c); }
+    function pool(src, n, keys) { for (var i = 0, a = []; i < n; i++) { a.push({}); copy(keys, src[i], a[i]); } return a; }
+    function f32(n) { return new Float32Array(n); }
+    function u8(n) { return new Uint8Array(n); }
+    function buildView(name) {
+      var i; PKEY = plainKeys(P); EK = plainKeys(EN[0]); IK = plainKeys(PK[0]); TK = plainKeys(TX[0]); RK = plainKeys(RG[0]);
+      for (i = EVR.length; i < NEV; i++) EVR.push({ type: '', t: 0, x: 0, y: 0, a: 0, b: 0, n: 0, s: '', s2: '' });
+      try { motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null; } catch (e) { motion = null; }
+      view = { version: 2, name: name, base: BASE, W: W, H: H, font: FONT, scale: 1, n: 0, t: 0, dt: 0, now: 0, calm: false, loop: 1,
+        G: { sayLines: [] }, P: {}, keys: { l: false, r: false, u: false, d: false, fire: false, focus: false, touch: false }, boss: null, target: null,
+        bullets: { n: NB, live: 0, on: u8(NB), x: f32(NB), y: f32(NB), vx: f32(NB), vy: f32(NB), type: u8(NB), rot: u8(NB) },
+        medals: { n: NM, on: u8(NM), x: f32(NM), y: f32(NM), vx: f32(NM), vy: f32(NM), pull: u8(NM) },
+        shots: { n: NS, on: u8(NS), x: f32(NS), y: f32(NS), vx: f32(NS), vy: f32(NS), kind: u8(NS) },
+        sparks: { n: NP, life: f32(NP), max: f32(NP), x: f32(NP), y: f32(NP), vx: f32(NP), vy: f32(NP), col: u8(NP), size: u8(NP) },
+        stars: { n: NSTAR, x: f32(NSTAR), y: f32(NSTAR), depth: u8(NSTAR) },
+        enemies: pool(EN, NE, EK), pickups: pool(PK, NK, IK), texts: pool(TX, NT, TK), rings: pool(RG, NR, RK),
+        beams: { a0: 0, a1: 0, lethal: false, alpha: 0, x: 0, y: 0 }, locks: { n: 0, i: new Int8Array(5) },
+        events: [], nEvents: 0,
+        screen: { w: 0, h: 0, dpr: 1, x: 0, y: 0, fw: 0, fh: 0, u: 1, narrow: false, band: 0, bandSay: false, bandChars: 34, bomb: { x: 0, y: 0, w: 0, h: 0, on: false }, pause: { x: 0, y: 0, w: 0, h: 0, on: false }, exit: { x: 0, y: 0, w: 0, h: 0, on: false } },
+        weapons: frozen(WEAP), types: frozen(ET), hit: frozen(BHIT), sparkCols: frozen(PCOL), legend: frozen(LEGEND), stageName: '', credit: 99, mult: 1,
+        rand: vrand, rnd: function (a, b) { return a + vrand() * (b - a); }, mk: mk, fmt: fmt, wrap: wrap,
+        cover: function (e, k, o) { return coverPos(e, k, o || {}); },
+        old: function (c, what, i) {                                        // today's drawing of one thing, in field units, on a context of the skin's (its transform is left alone: scale it first)
+          var g0 = g, f0 = gFont; g = c; gFont = 0; c.save();
+          try { c.imageSmoothingEnabled = false; c.textBaseline = 'top'; if (what === 'enemy' && EN[i] && EN[i].on) { if (EN[i].boss) drawBoss(EN[i]); else drawEnemy(EN[i], G.t); } else if (what === 'beams' && BEAM[3] > 0) drawBeams(); }
+          finally { c.restore(); g = g0; gFont = f0; }
+        } };
+      viewLayout();
+    }
+    function viewButton(o, el) { o.x = parseFloat(el.style.left) * dpr || 0; o.y = parseFloat(el.style.top) * dpr || 0; o.w = parseFloat(el.style.width) * dpr || 0; o.h = parseFloat(el.style.height) * dpr || 0; }
+    function viewLayout() {
+      var s = view.screen; s.w = scrW; s.h = scrH; s.dpr = dpr; s.x = pfX; s.y = pfY; s.fw = pfW; s.fh = pfH; s.u = U; s.narrow = narrow; s.band = scrH - pfY - pfH; s.bandSay = bandSay; s.bandChars = bandChars;
+      if (bombBtn) { viewButton(s.bomb, bombBtn); viewButton(s.pause, pauseBtn); viewButton(s.exit, exitBtn); }
+    }
+    var skG = null, skSay = null;
+    function skinSync() {                                                   // refresh every mirror
+      var v = view, i, e, bs = -1, q = v.screen, b = v.bullets, m = v.medals, s = v.shots, f = v.sparks;
+      if (skG !== G) { skG = G; GK = plainKeys(G); }
+      copy(GK, G, v.G); if (skSay !== G.sayLines) { skSay = G.sayLines; v.G.sayLines = skSay ? skSay.slice() : []; }
+      copy(PKEY, P, v.P);
+      v.keys.l = keys.l; v.keys.r = keys.r; v.keys.u = keys.u; v.keys.d = keys.d; v.keys.fire = keys.fire; v.keys.focus = keys.focus; v.keys.touch = touch.on;
+      b.live = bLive; b.on.set(bal); b.x.set(bx); b.y.set(by); b.vx.set(bvx); b.vy.set(bvy); b.type.set(bt); b.rot.set(brot);
+      m.on.set(mal); m.x.set(mx); m.y.set(my); m.vx.set(mvx); m.vy.set(mvy); m.pull.set(mmag);
+      s.on.set(sal); s.x.set(sx_); s.y.set(sy_); s.vx.set(svx); s.vy.set(svy); s.kind.set(sk);
+      f.life.set(pl); f.max.set(pml); f.x.set(px); f.y.set(py); f.vx.set(pvx); f.vy.set(pvy); f.col.set(pc); f.size.set(ps);
+      v.stars.x.set(stx); v.stars.y.set(sty); v.stars.depth.set(stl);
+      v.boss = v.target = null;
+      for (i = 0; i < NE; i++) {
+        e = v.enemies[i]; if (!EN[i].on) { e.on = false; continue; }
+        copy(EK, EN[i], e); e.i = i; e.id = EID[i]; e.def = v.types[e.type]; if (EN[i] === G.boss) v.boss = e;
+        if (e.y > -e.hh && e.def.score > bs) { bs = e.def.score; v.target = e; }
+      }
+      for (i = 0; i < NK; i++) copy(IK, PK[i], v.pickups[i]);
+      for (i = 0; i < NT; i++) copy(TK, TX[i], v.texts[i]);
+      for (i = 0; i < NR; i++) copy(RK, RG[i], v.rings[i]);
+      v.beams.a0 = BEAM[0]; v.beams.a1 = BEAM[1]; v.beams.lethal = BEAM[2] > 0; v.beams.alpha = BEAM[3]; v.beams.x = BEAM[4]; v.beams.y = BEAM[5];
+      v.locks.n = P.nLock; v.locks.i.set(lockI);
+      v.nEvents = evN; for (i = 0; i < evN; i++) v.events[i] = EVR[(evHead + i) % NEV];
+      evHead = (evHead + evN) % NEV; evN = 0;
+      v.dt = Math.max(0, G.t - skLastT); skLastT = G.t; v.t = G.t; v.now = nowSec(); v.n++; v.loop = G.loop; v.calm = !!(motion && motion.matches);
+      v.stageName = G.tlb ? 'PEER REVIEW' : (L2 ? STAGE_NAME2 : STAGE_NAME)[G.stage] || ''; v.credit = Math.max(0, 99 - G.continues); v.mult = mult();
+      q.bomb.on = !!bombBtn && !bombBtn.hidden; q.pause.on = !!pauseBtn && !pauseBtn.hidden; q.exit.on = !!exitBtn && !exitBtn.hidden;
+    }
+    function drawRandoms() {                                                // how many numbers today's drawWorld() would take from Math.random for this frame (hook-test.mjs counts them)
+      var n = G.shake > 0 ? 2 : 0, i;
+      for (i = 0; i < NE; i++) if (EN[i].on && EN[i].boss && EN[i].dying > 0) n++;
+      if (P.dead <= 0 && G.mode !== 'ending' && P.laser) n += G.weapon === 0 ? (P.top > 0 ? 2 : 1) : G.weapon === 2 ? 1 : (P.nLock || 2) * 6;
+      return n;
+    }
+    function layer(f, c) {                                                  // one layer by the skin → true if it drew it
+      if (typeof f !== 'function') return false;
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false; c.textBaseline = 'top'; c.textAlign = 'left';
+      var r = lookCall(look, f, c, view); c.restore();
+      return r !== false;
+    }
+    function skinPaint() {                                                  // → true if the frame is done; false: draw it as today (the numbers it would take are already spent)
+      var t0 = nowSec(), k = drawRandoms(), w, o, d, c = sx, S = view.scale;
+      while (k-- > 0) Math.random();
+      dr = vrand;
+      try {
+        skinSync();
+        if (skin.tick) lookCall(look, skin.tick, view);
+        w = layer(skin.world, sg);
+        if (!w) { gFont = 0; drawWorld(); }
+        else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.textBaseline = 'top'; }
+        if (!w) { sg.imageSmoothingEnabled = false; sg.drawImage(pf, 0, 0, W * S, H * S); }
+        o = layer(skin.over, sg);
+        if (!o) { if (w) g.clearRect(0, 0, W, H); drawOver(); if (w) sg.drawImage(pf, 0, 0, W * S, H * S); }
+        composeClear();
+        d = layer(narrow ? skin.narrow : skin.panels, c); pFont = 0;
+        if (!d && !narrow && pfX > 40) drawPanels();
+        skNone = !w && !o;                                                  // neither: today's field straight to the screen, as ever
+        if (skNone) c.drawImage(pf, 0, 0, W, H, pfX, pfY, pfW, pfH); else fieldTo(c);
+        c.imageSmoothingEnabled = false;
+        if (!d) composeEdge();
+        if (G.flash > 0.004 && !G.paused && !layer(skin.flash, c)) composeFlash();
+        if (!d) { pFont = 0; composeBand(); }
+        composeWipe();
+      } catch (err) { skinDrop('threw: ' + (err && err.stack || err)); return false; }
+      d = (nowSec() - t0) * 1000; skPaints++; skAvg += (d - skAvg) * (skPaints < 60 ? 1 / skPaints : 1 / 60); if (d > skMax) skMax = d;
+      skSlow = d > SLOWMS ? skSlow + 1 : Math.max(0, skSlow - 1);
+      skHeavy = d > DROPMS ? skHeavy + 1 : Math.max(0, skHeavy - 1);
+      if (skHeavy >= SLOWN && !PATIENT) { skinDrop('too slow: ' + skAvg.toFixed(1) + ' ms a frame', true); return false; }
+      if (skSlow >= SLOWN && !skNoted && !PATIENT) { skNoted = true; noteSlow(look.name); try { console.warn('shmup: skin ' + look.name + ' is slow here (' + skAvg.toFixed(1) + ' ms a frame): it stays for this game'); } catch (e) {} }
+      dr = plainRandom;
+      return true;
+    }
+    function fieldTo(c) {                                                   // the skin's field on to the screen: 'near' (as today), 'smooth', or 'sharp' (blown up whole, then reduced: even pixels at any size)
+      var fw = sf.width, fh = sf.height, fit = skin.fit || (view.scale === 2 ? 'smooth' : 'near'), m = Math.ceil(pfW / fw - 0.001);
+      if (pfW % fw === 0) fit = 'near';
+      if (fit === 'sharp' && m > 1) {
+        if (!mid || mid.width !== fw * m) { mid = mk(fw * m, fh * m); midx = mid.getContext('2d', { alpha: false }); }
+        midx.imageSmoothingEnabled = false; midx.drawImage(sf, 0, 0, fw * m, fh * m);
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'medium'; c.drawImage(mid, 0, 0, fw * m, fh * m, pfX, pfY, pfW, pfH);
+        return;
+      }
+      c.imageSmoothingEnabled = fit !== 'near'; if (fit !== 'near') c.imageSmoothingQuality = 'medium';
+      c.drawImage(sf, 0, 0, fw, fh, pfX, pfY, pfW, pfH);
     }
 
     /* ------------------------------------------------------------ the frame driver */
@@ -2157,13 +2459,16 @@
       if (!G || !scr) return;
       var showExit = !finished && G.mode !== 'ending' && (G.paused || G.mode === 'continue' || G.mode === 'gameover');
       if (exitBtn && exitBtn.hidden === showExit) exitBtn.hidden = !showExit;
+      if (skOn && skinPaint()) { dirty = false; return; }
       try { drawField(); compose(); } catch (err) { oops(err); }
+      dr = plainRandom;
       dirty = false;
     }
     function frame(ts) {
       raf = requestAnimationFrame(frame);
       if (!self.active || !G || !scr) return;
       if (document.hidden) { lastT = 0; return; }                           // nothing animates in a tab nobody is looking at
+      if (waitT) try { if (!opening()) return; } catch (err) { oops(err); try { stop(); } catch (e) {} return; }   // the look of this game is still on its way
       var dtr = lastT ? (ts - lastT) / 1000 : 0; lastT = ts;
       if (!(dtr > 0)) dtr = 0; else if (dtr > 0.1) dtr = 0.1;
       if ((frameN++ % 12) === 0) { checkVis(); checkSize(); }
@@ -2232,11 +2537,11 @@
       if (t && t.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
       var down = e.type === 'keydown', c = e.code, used = true;
       if (MOVEK[c]) keys[MOVEK[c]] = down;
-      else if (FIREK[c]) { keys.fire = down; if (down && !e.repeat) firePressed(); }
-      else if (BOMBK[c]) { if (down && !e.repeat && !G.paused) useBomb(); }
+      else if (FIREK[c]) { keys.fire = down; if (down && !e.repeat && !waitT) firePressed(); }
+      else if (BOMBK[c]) { if (down && !e.repeat && !G.paused && !waitT) useBomb(); }
       else if (c === 'ShiftLeft' || c === 'ShiftRight') keys.focus = down;
-      else if (c === 'KeyP' || c === 'Escape') { if (down && !e.repeat) { if (G.mode === 'continue' || G.mode === 'gameover') doContinue(); else if (G.paused) resumeFromUser(); else setPaused(true); } }
-      else if (c === 'KeyM') { if (down && !e.repeat) toggleMusic(); }
+      else if (c === 'KeyP' || c === 'Escape') { if (down && !e.repeat && !waitT) { if (G.mode === 'continue' || G.mode === 'gameover') doContinue(); else if (G.paused) resumeFromUser(); else setPaused(true); } }
+      else if (c === 'KeyM') { if (down && !e.repeat && !waitT) toggleMusic(); }
       else used = false;
       if (used) { e.preventDefault(); wake(); }                             // the page must not scroll under the shooter
     }
@@ -2267,7 +2572,7 @@
       if (touch.id === -1) {
         touch.id = e.pointerId; touch.on = true; touch.lx = e.clientX; touch.ly = e.clientY; touch.t0 = nowSec(); touch.count = 1;
         try { scr.setPointerCapture(e.pointerId); } catch (err) {}
-      } else { touch.count++; useBomb(); }                                  // second finger down: bomb
+      } else { touch.count++; if (!waitT) useBomb(); }                                  // second finger down: bomb
     }
     function ptMove(e) {
       if (!self.active || !G || finished || e.pointerId !== touch.id) return;
@@ -2361,11 +2666,12 @@
           cancelBullets(false); G.ghosts = 0; G.bPeak = 0; return true;
         },
         reset: function () { if (G) { G.ghosts = 0; G.bPeak = 0; } },
+        skin: function () { return { name: gamePick, look: waitT ? '' : skOn ? look.name : '0', on: skOn, dead: !skOn && !waitT, why: skWhy, forced: FORCE, waiting: !!waitT, waitedMs: Math.round((waitT ? nowSec() - waitT : waited) * 1000), next: nextPick, scale: view ? view.scale : 0, paints: skPaints, slow: skSlow, noted: skNoted, avgMs: +skAvg.toFixed(2), maxMs: +skMax.toFixed(2), dropped: evLost }; },
         rank: function (v) { if (G) G.rank = clamp(+v || 0, 0, 1); return G ? G.rank : 0; },
         pos: function (x, y) { P.x = clamp(x, 9, W - 9); P.y = clamp(y, 18, H - 12); },
         give: function (kind, colour) { if (G) collect({ on: true, kind: kind, t: (colour || 0) * 1.1, x: P.x, y: P.y - 20 }); },   // as if the ship flew into a W (colour 0-2), P, S, B or 1
         sim: function (sec) {                                                  // advance the fixed-step simulation without waiting for frames (a loaded box starves rAF)
-          if (!G || G.paused || !scr) return 0; var n = Math.round(sec / STEP), k;
+          if (!G || G.paused || waitT || !scr) return 0; var n = Math.round(sec / STEP), k;
           for (k = 0; k < n && G && G.mode !== 'ending'; k++) { if (G.wipe > 0) G.wipe = Math.max(0, G.wipe - STEP * 1.3); try { step(STEP); } catch (err) { oops(err); break; } }
           dirty = true; paint(); return k * STEP;
         },
@@ -2392,18 +2698,14 @@
         if (!spritesBuilt) { buildSprites(); spritesBuilt = true; }
         audioInit();
         buildDom();
+        prepare();                                                          // which look, if nobody asked before; and its file
         newGame(opts && opts.loop ? +opts.loop : api.params && api.params.loop ? +api.params.loop : 1);
         for (var i = 0; i < NSTAR; i++) { stx[i] = Math.random() * W; sty[i] = Math.random() * H; stl[i] = i % 5 === 0 ? 2 : i % 2; }
         G.wipe = 1; G.flash = 0;                                            // the boss cinematic hands over on a white flash
         self.active = true;
         listen(true);
         layout();
-        applyJump();
-        dbgInstall();
-        warm(30);                                                           // the head of the queue now, behind the white flash
-        sfx.start();
-        if (G.mode === 'play' && G.warnT <= 0) api.music(stageMusic());
-        lastT = 0; acc = 0; frameN = 0;
+        opened();
         raf = requestAnimationFrame(frame);
         try { scr.focus(); } catch (e) {}
       } catch (err) { oops(err); try { stop(); } catch (e) {} }
@@ -2411,6 +2713,8 @@
     function stop() {
       self.active = false;
       saveHi();
+      if (skOn) { try { if (skin.stop) lookCall(look, skin.stop); } catch (e) { skinDrop('stop: ' + e); } }
+      skOn = false; look = skin = view = sf = sg = mid = midx = null; if (!waitT) nextPick = ''; waitT = 0;   // left while it was still coming: that look is for the next game
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (idleT) { clearInterval(idleT); idleT = 0; }
       listen(false);

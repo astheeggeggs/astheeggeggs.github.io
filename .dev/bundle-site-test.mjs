@@ -1,5 +1,6 @@
-// Serves .dev/tmp/artifact-site under claude.ai's kind of rules and tries it. QUEST_GPU=1 .dev/with-chrome.sh node .dev/bundle-site-test.mjs [town | boss] [bundle=DIR] [out=DIR]
+// Serves .dev/tmp/artifact-site under claude.ai's kind of rules and tries it. QUEST_GPU=1 .dev/with-chrome.sh node .dev/bundle-site-test.mjs [town | boss | shooter] [bundle=DIR] [out=DIR]
 //   nothing: the title, the level, the pages, the seasons, a phone. town: THE USUAL TOWN on the title, then, on a fresh page, on into the Vice-Chancellor's fight. boss: only that
+//   shooter: each of its three looks comes up in the bundle, with its files, and one that is picked at random
 // The bundle has no query string: its head writes window.__qs, and to get to the fight this test adds &nystage=town&endgame=1&god=1 to what is written there. Exit 1 if one of the "ok" lines fails
 import http from 'node:http'; import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs'; import { launch } from './cdp-lib.mjs';
 import { resolve } from 'node:path'; const A = Object.fromEntries(process.argv.slice(2).filter(a => a.includes('=')).map(a => a.split('='))), mode = process.argv.slice(2).find(a => !a.includes('=')) || '';
@@ -26,6 +27,17 @@ try {
     ok('his card is up', await b.waitFor(`!!document.querySelector('#quest .nyb-card')`, 45000, 50), await b.ev(`(document.querySelector('.nyb-tab h4')||{}).textContent||''`)); const f = await files(); ok('night, boss and bosstune were fetched', ['night', 'boss', 'bosstune'].every(n => f.includes(n + '.js:200')), f); await b.sleep(5500); await b.shot(O + 'boss-card.png');
     await b.tap('KeyF'); ok('the fight is on', await b.waitFor(`!!document.querySelector('#quest .nyb-hp.is-on')&&!document.querySelector('#quest .nyb.is-wide')`, 20000, 50), await b.ev(`document.querySelector('.nyb-hp').innerText.replace(/\\s+/g,' ')`)); await b.sleep(2500); await b.keyDown('KeyF'); await b.sleep(1500); await b.shot(O + 'boss-fight.png'); await b.sleep(5000); await b.shot(O + 'boss-fight-2.png'); await b.keyUp('KeyF');
     const m = await b.ev(`JSON.stringify([window.Riff&&Riff.playing,window.Riff&&Riff.style,window.Riff&&Riff.nybossBeat&&Riff.nybossBeat()])`); ok('to his own music', /nyboss/.test(m), m); await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }); ok('nothing missing, no errors', !miss.length && !b.errors.length, miss.join(' ')); throw 0;
+  }
+  if (mode === 'shooter') {
+    const seen = () => b.ev(`JSON.stringify({look:(document.querySelector('.qs-ov')||{getAttribute:function(){return 'no shooter'}}).getAttribute('data-skin')||'0',files:performance.getEntriesByType('resource').filter(function(r){return /shmup32/.test(r.name)}).map(function(r){return r.name.replace(/^.*assets\\//,'').replace(/\\?.*/,'')+':'+r.responseStatus})})`).then(JSON.parse);
+    for (const k of ['0', 'a', 'b', '']) {
+      const id = (await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){var v;Object.defineProperty(window,'__qs',{configurable:true,get:function(){return v},set:function(x){v=typeof x==='string'?x+'&shmup=1&shmupgod=1${k && '&shmup32slow=1&shmup32=' + k}':x}})})()` })).identifier, n = miss.length + b.errors.length;
+      await b.goto(U + '?s' + k, 2500); await b.startGame(); await b.waitFor(`!!document.querySelector('.qs-ov')`, 15000, 50); if (k !== '0') await b.waitFor(`!!document.querySelector('.qs-ov[data-skin]')`, 4500, 50); await b.sleep(6000);
+      const s = await seen(), own = s.files.length > 1 && s.files.every(f => new RegExp('shmup32' + (s.look === '0' ? '[ab]' : s.look + '\\.js|shmup32/' + s.look + '/')).test(f) && /:200$/.test(f)); await b.shot(O + 'shooter-' + (k || 'picked') + '.png');
+      ok(k ? 'look ' + k + ' is on' : 'and one is picked', (k ? s.look === k : /^[0ab]$/.test(s.look)) && (s.look === '0' ? !s.files.length : own), s.look + ': ' + (s.files.join(' ') || 'nothing fetched') + (k ? '' : '; remembered ' + await b.ev(`localStorage.getItem('quest.shmup.looks')`))); ok('  nothing missing, no errors', miss.length + b.errors.length === n);
+      await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id });
+    }
+    throw 0;
   }
   await b.goto(U, 2500); console.log('first', await st()); await b.shot(O + '1-first.png');
   await b.ev(`document.getElementById('quest').scrollIntoView({block:'center',behavior:'instant'});1`); await b.sleep(1200); await b.shot(O + '2-title.png');
